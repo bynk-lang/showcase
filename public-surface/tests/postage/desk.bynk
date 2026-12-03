@@ -16,6 +16,14 @@ suite postage.desk as system {
 		expect r is Handled(Ok(QuoteView { pence: 995, summary: "medium parcel, up to 5000 g, express", .. }))
 	}
 
+	case "an enum may be sent as its variant's name" {
+		let r <- api.POST(
+			"/quotes",
+			Wire("{\"weight\": 4200, \"options\": {\"speed\": \"Express\"}}")
+		) by Visitor
+		expect r is Handled(Ok(QuoteView { pence: 995, summary: "medium parcel, up to 5000 g, express", .. }))
+	}
+
 	case "a body may set every option" {
 		let r <- api.POST(
 			"/quotes",

@@ -51,8 +51,6 @@ agent Room {
 	}
 
 	on call post(sender: UserId, text: String) -> Effect[()] {
-		let _ <- conns.parForEach((c: Connection[ServerFrame]) => c.send(
-			ServerFrame { text: text }
-		))
+		do conns.parForEach((c: Connection[ServerFrame]) => c.send(ServerFrame { text: text }))
 	}
 }
