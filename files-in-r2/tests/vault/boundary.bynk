@@ -1,0 +1,37 @@
+// At `system` the router reads the body, so these cases see what it lets
+// through: the media type and the size are both checked before the handler runs.
+suite vault.files as system {
+	// `s` doubled `times` times: 21 doublings of one byte is about 2 MB, and 23
+	// is about 8 MB.
+	fn doubled(s: String, times: Int) -> String {
+		if times == 0 { s } else { doubled("\(s)\(s)", times - 1) }
+	}
+
+	// Over the 1 MiB a route gets by default, and under this one's limit.
+	case "a file under the limit is stored whole" {
+		let r <- api.PUT("/files/:key", "big", Bytes.fromUtf8(doubled("x", 21))) by Visitor
+		expect r is Created(2097152)
+	}
+
+	case "a file over the limit is refused before the handler runs" {
+		let r <- api.PUT(
+			"/files/:key",
+			"huge",
+			Wire(doubled("x", 23)),
+			RequestHeaders.of(["Content-Type: application/octet-stream"])
+		) by Visitor
+		expect r is Rejected(PayloadTooLarge(_))
+		let got <- api.GET("/files/:key", "huge") by Visitor
+		expect got is NotFound
+	}
+
+	case "a body of another media type is refused" {
+		let r <- api.PUT(
+			"/files/:key",
+			"text",
+			Wire("hello"),
+			RequestHeaders.of(["Content-Type: text/plain"])
+		) by Visitor
+		expect r is Rejected(UnsupportedMediaType(_))
+	}
+}
