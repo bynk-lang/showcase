@@ -88,9 +88,10 @@ let r <- site.POST(
 expect r is Forbidden
 ```
 
-The same headers probe `/login`. No accounts service runs under test, so a
-sign-in that passes the check answers `401` from the password check, and one
-that doesn't is a `403`.
+The same headers probe `/login`. The `system` suite doesn't stub `Accounts`, and
+`ACCOUNTS_URL` isn't set, so the real provider fails closed: a sign-in that
+passes the check answers `401` from the password check, and one that doesn't is
+a `403`.
 
 ## Run it
 
