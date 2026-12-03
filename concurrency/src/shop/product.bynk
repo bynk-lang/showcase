@@ -54,7 +54,7 @@ service page {
 	the sum. If one faults, the block still waits for the other two to settle
 	before it raises, so nothing it started outlives the handler.
 	---
-	on call(sku: Int) -> Effect[String] given Stock, Prices, Couriers {
+	on call(sku: Int) -> Effect[String] by Caller given Stock, Prices, Couriers {
 		par {
 			let stock <- Stock.level(sku)
 			let price <- fastestPrice(sku)

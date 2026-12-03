@@ -5,9 +5,9 @@ suite shop.product
 // costs no real time and every run gives the same outcome.
 
 case "the three lookups are issued together, in source order" {
-	stub Stock.level(_) returns 4 after 1.seconds
-	stub Prices.get(_, _) returns 12 after 1.seconds
-	stub Couriers.estimate(_) returns 2 after 1.seconds
+	stub Stock.level(_) returns 4 after 1.second
+	stub Prices.get(_, _) returns 12 after 1.second
+	stub Couriers.estimate(_) returns 2 after 1.second
 	let r <- page.call(7)
 	expect r == "£12, 4 in stock, delivery in 2 days"
 	expect Stock.level before Prices.get
@@ -17,7 +17,7 @@ case "the three lookups are issued together, in source order" {
 case "the faster price mirror wins" {
 	stub Stock.level(_) returns 4
 	stub Prices.get("east", _) returns 13 after 2.seconds
-	stub Prices.get("west", _) returns 12 after 1.seconds
+	stub Prices.get("west", _) returns 12 after 1.second
 	stub Couriers.estimate(_) returns 2
 	let r <- page.call(7)
 	expect r == "£12, 4 in stock, delivery in 2 days"
@@ -62,8 +62,8 @@ case "an estimate that lands exactly on the deadline is in time" {
 
 case "when one lookup faults, the whole page faults" {
 	stub Stock.level(_) fails
-	stub Prices.get(_, _) returns 12 after 1.seconds
-	stub Couriers.estimate(_) returns 2 after 1.seconds
+	stub Prices.get(_, _) returns 12 after 1.second
+	stub Couriers.estimate(_) returns 2 after 1.second
 	expect page.call(7) faults
 	// Its siblings had already been issued. The block waits for them to
 	// settle before it raises the fault.

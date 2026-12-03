@@ -37,6 +37,8 @@ breaking one needs both sides to move together, which a whole-project
 gained a field after callers were live, and it was added with a default:
 
 ```bynk
+exports transparent { Charge }
+
 type Charge = {
 	pence: Int,
 	currency: String = "GBP",
@@ -61,7 +63,13 @@ type Authorisation = {
 
 [`src/shop/orders.bynk`](src/shop/orders.bynk) is the caller. It leaves
 `currency` out, so the default applies, and reads `method` like any other
-field:
+field. It builds a `Charge` itself, so the callee exports the type and the
+caller names it:
+
+```bynk
+consumes shop.payment { Charge }
+consumes shop.payment as Payment
+```
 
 ```bynk
 let a <- Payment.authorise(Charge { pence: pence })

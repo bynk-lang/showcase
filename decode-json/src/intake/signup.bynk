@@ -1,5 +1,7 @@
 commons intake.signup
 
+uses bynk.decode
+
 --- A non-empty display name.
 type Name = String where NonEmpty
 
@@ -34,7 +36,7 @@ fn fromYaml(raw: String) -> Result[Signup, DecodeError] {
 	Yaml.decode[Signup](raw)
 }
 
---- Why a decode failed, built from the error's three string fields.
+--- Why a decode failed, built from the error's kind, path and message.
 fn describe(raw: String) -> String {
 	match Json.decode[Signup](raw) {
 		Ok(s) => "welcome \(s.name)",
@@ -43,10 +45,10 @@ fn describe(raw: String) -> String {
 }
 
 --- The error's kind alone.
-fn kindOf(raw: String) -> String {
+fn kindOf(raw: String) -> Option[DecodeErrorKind] {
 	match Json.decode[Signup](raw) {
-		Ok(_) => "ok",
-		Err(e) => e.kind,
+		Ok(_) => None,
+		Err(e) => Some(e.kind),
 	}
 }
 

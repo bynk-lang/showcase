@@ -5,6 +5,8 @@ and defaults as a JSON body, so a handler only ever sees a valid one.
 ---
 context newsletter.site
 
+// Names `DecodeErrorKind`, so the suite can say why a form failed to decode.
+uses bynk.decode
 consumes bynk { File }
 
 --- An address with something either side of an `@`.

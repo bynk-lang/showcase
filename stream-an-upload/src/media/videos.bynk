@@ -10,18 +10,18 @@ consumes bynk.cloudflare { R2 }
 capability Videos = R2
 
 ---
-The most a client may send: two gigabytes. The service's `limits` repeats it,
+The most a client may send: 500 MB. The service's `limits` repeats it,
 and the handler checks a claimed `Content-Length` against it first, so a
 client that announces too much is refused before a byte is written.
 ---
-const MaxVideo: Int = 2_000_000_000
+const MaxVideo: Int = 500_000_000
 
 service videos from http {
-	// A `@raw` route must bound its body: here, two gigabytes (`MaxVideo`). A
+	// A `@raw` route must bound its body: here, 500 MB (`MaxVideo`). A
 	// streamed body is counted as the handler reads it, so the cap holds even
 	// when the client sends no length.
 	limits {
-		maxBody: 2_000_000_000,
+		maxBody: 500_000_000,
 	}
 
 	---
@@ -52,7 +52,7 @@ service videos from http {
 		if size <= 0 {
 			BadRequest("Content-Length must be positive")
 		} else if size > MaxVideo {
-			PayloadTooLarge("a video is at most 2 GB")
+			PayloadTooLarge("a video is at most 500 MB")
 		} else {
 			let _ <- Videos.putStream(name, body, size)
 			NoContent

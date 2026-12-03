@@ -31,7 +31,7 @@ provides Forecasts = HttpForecasts given Fetch, Secrets {
 			Some(url) => {
 				let res <- Fetch.send(Request {
 					method: Get,
-					url: "\(url)/today/\(city)",
+					url: "\(url.reveal())/today/\(city)",
 					contentType: None,
 					authorization: None,
 					headers: Map.empty(),

@@ -47,7 +47,7 @@ case "a field that breaks its refinement fails at that field" {
 	let r: Result[SignupForm, DecodeError] = Form.decode("email=nope")
 	match r {
 		Err(e) => {
-			expect e.kind == "RefinementViolation"
+			expect e.kind == RefinementViolation
 			expect e.path == "$.email"
 		},
 		Ok(_) => expect false,

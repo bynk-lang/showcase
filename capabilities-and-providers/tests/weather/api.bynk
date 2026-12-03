@@ -1,6 +1,6 @@
 suite weather.api
 
-consumes bynk { Response, Secrets, Fetch }
+consumes bynk { Response, Secret, Secrets, Fetch }
 
 // The handler only knows `Forecasts`, so most cases stub that one seam and
 // never go near the network. `expect Fetch.send never called` proves it.
@@ -56,7 +56,7 @@ fn answer(status: Int, body: String) -> Response {
 }
 
 case "the provider builds the URL from the configured base" {
-	stub Secrets.get("FORECAST_API_URL") returns Some("https://forecast.test")
+	stub Secrets.get("FORECAST_API_URL") returns Some(Secret.of("https://forecast.test"))
 	stub Fetch.send(_) returns Ok(answer(200, "{\"city\":\"new-york\",\"highC\":21,\"summary\":\"sunny\"}"))
 	let r <- api.GET("/forecast/:city", "new-york") by Visitor
 	expect r == Ok("new-york: 21°C, sunny.")
@@ -64,14 +64,14 @@ case "the provider builds the URL from the configured base" {
 }
 
 case "the provider maps an upstream 404 to an unknown city" {
-	stub Secrets.get(_) returns Some("https://forecast.test")
+	stub Secrets.get(_) returns Some(Secret.of("https://forecast.test"))
 	stub Fetch.send(_) returns Ok(answer(404, ""))
 	let r <- api.GET("/forecast/:city", "atlantis") by Visitor
 	expect r is NotFound
 }
 
 case "the provider treats an unreadable body as unavailable" {
-	stub Secrets.get(_) returns Some("https://forecast.test")
+	stub Secrets.get(_) returns Some(Secret.of("https://forecast.test"))
 	stub Fetch.send(_) returns Ok(answer(200, "not json"))
 	let r <- api.GET("/forecast/:city", "london") by Visitor
 	expect r is ServiceUnavailable(_)

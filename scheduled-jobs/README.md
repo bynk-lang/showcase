@@ -11,8 +11,8 @@ virtual times.
 
 A cron handler is an entry point like an HTTP route, declared as
 `on schedule("…")` in a `service … from cron`. It has no caller and no
-principal. If the handler wants to know when it fired, it declares one `Int`
-parameter and receives the *scheduled* fire time in epoch milliseconds. That
+principal. If the handler wants to know when it fired, it declares one
+`Instant` parameter and receives the *scheduled* fire time. That
 instant is aligned to the schedule, so a run that starts late still measures
 from the same moment. It also makes a handler easy to test: a case passes
 whatever time it likes.
@@ -23,7 +23,7 @@ upstream that is down, or too slow to answer, is data to record, not a failed
 run.
 
 A run also has a time limit, so one hanging target mustn't hold up the rest.
-The probes go out together with `parTraverse`, and each is bounded with
+The probes go out together with `parForEach`, and each is bounded with
 `within(ProbeBudget)`.
 
 ## Walkthrough
@@ -39,7 +39,7 @@ fn isAbandoned(seenUp: Instant, now: Instant) -> Bool {
 
 [`src/uptime/monitor.bynk`](src/uptime/monitor.bynk) holds the `Watchlist`
 agent, a `Map` of targets, and the `jobs` service with its two schedules. Each
-handler turns `at` into an `Instant` before doing anything else. `within` wraps
+handler takes the scheduled time as `at`. `within` wraps
 the probe's own `Result` in another, so a `FetchError` and a timeout both become
 a recorded `Unreachable`:
 
@@ -54,8 +54,8 @@ let probe = match res {
 The sweep measures its cut-off from the scheduled time:
 
 ```bynk
-on schedule("0 3 * * *") (at: Int) -> Effect[Result[(), String]] given Logger {
-	let gone <- Watchlist(Everything).retire(Instant.fromEpochMillis(at))
+on schedule("0 3 * * *") (at: Instant) -> Effect[Result[(), String]] given Logger {
+	let gone <- Watchlist(Everything).retire(at)
 ```
 
 Because the cron fetches whatever URL it is given, `POST /targets` is guarded by
@@ -64,7 +64,7 @@ name it already watches, so the route answers `Conflict` rather than replacing
 a target or resetting its `seenUp`. To fix a wrong URL, an operator removes the
 target with `DELETE /targets/:name` and adds it again.
 
-`parTraverse` starts every probe at once, and each records its own result, so
+`parForEach` starts every probe at once, and each records its own result, so
 the doc comment on the probe notes what to change before watching hundreds of
 targets.
 

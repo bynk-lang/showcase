@@ -117,26 +117,24 @@ agent Watchlist {
 ---
 Two schedules, one service. Nothing calls these handlers: the platform fires
 them, so there is no caller to answer and no principal. Each handler takes
-`at`, the schedule-aligned fire time in epoch milliseconds, and turns it into
-an `Instant` straight away.
+`at`, the schedule-aligned fire time, as an `Instant`.
 ---
 service jobs from cron {
 	---
 	Every five minutes, probe each target. The probes don't depend on each other,
-	so `parTraverse` sends them together: the run costs the slowest probe, not the
+	so `parForEach` sends them together: the run costs the slowest probe, not the
 	sum, and each is bounded by `ProbeBudget`. An upstream that is down or too slow
 	is a result to record, not a failed run, so it becomes `Unreachable` and the
 	run still returns `Ok`.
 
-	Two limits to know before watching hundreds of targets: `parTraverse` starts
+	Two limits to know before watching hundreds of targets: `parForEach` starts
 	every probe at once, and Workers cap simultaneous outbound connections; and
 	each probe records its own result, one call into `Watchlist` per target.
 	Batching would mean collecting the results and recording them in one call.
 	---
-	on schedule("*/5 * * * *") (at: Int) -> Effect[Result[(), String]] given Fetch {
-		let now = Instant.fromEpochMillis(at)
+	on schedule("*/5 * * * *") (at: Instant) -> Effect[Result[(), String]] given Fetch {
 		let targets <- Watchlist(Everything).all()
-		do targets.parTraverse((t) => {
+		do targets.parForEach((t) => {
 			let res <- Fetch.send(Request {
 				method: Get,
 				url: t.url,
@@ -151,7 +149,7 @@ service jobs from cron {
 				Ok(Err(_)) => Unreachable,
 				Err(TimedOut { .. }) => Unreachable,
 			}
-			do Watchlist(Everything).observe(t.name, probe, now)
+			do Watchlist(Everything).observe(t.name, probe, at)
 		})
 		Ok(())
 	}
@@ -161,8 +159,8 @@ service jobs from cron {
 	The cut-off is measured from the scheduled time, not from when the run
 	happens to start, so a late start doesn't move it.
 	---
-	on schedule("0 3 * * *") (at: Int) -> Effect[Result[(), String]] given Logger {
-		let gone <- Watchlist(Everything).retire(Instant.fromEpochMillis(at))
+	on schedule("0 3 * * *") (at: Instant) -> Effect[Result[(), String]] given Logger {
+		let gone <- Watchlist(Everything).retire(at)
 		do gone.forEach((n) => {
 			do Logger.info("stopped watching \(n)")
 		})
