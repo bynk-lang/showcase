@@ -9,7 +9,7 @@ context holds.desk
 
 uses holds.policy
 consumes bynk { Clock }
-consumes bynk.cloudflare { Kv }
+consumes bynk.cloudflare { Kv, KvTtl }
 
 service api from http {
 	---
@@ -35,7 +35,7 @@ service api from http {
 				seats: body.seats,
 				placedAt: now,
 			}
-			let _ <- Kv.putTtl(keyOf(body.id), Json.encode(hold), HoldFor.toMillis() / 1000)
+			let _ <- Kv.putTtl(keyOf(body.id), Json.encode(hold), HoldTtl)
 			Created(hold)
 		}
 	}
@@ -53,6 +53,12 @@ service api from http {
 		}
 	}
 }
+
+---
+[HoldFor] as `Kv` takes it. A `KvTtl` constant is checked as the program
+compiles, so it has to be written as a literal; the suite holds the two equal.
+---
+const HoldTtl: KvTtl = 15.minutes
 
 fn keyOf(id: HoldId) -> String {
 	"hold:\(id)"

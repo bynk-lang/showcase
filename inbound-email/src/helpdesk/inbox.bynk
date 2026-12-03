@@ -71,7 +71,7 @@ Every other address on the domain. A named address beats the catch-all, so
 mail to support never lands here.
 ---
 service nobody from email("*@shop.example") {
-	on message(mail: InboundEmail) -> Effect[EmailVerdict] {
+	on message(mail: InboundEmail) -> Effect[EmailVerdict] by Sender {
 		Reject("no such mailbox")
 	}
 }

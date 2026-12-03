@@ -49,7 +49,8 @@ with `bynk.crypto` yourself. It is experimental, so `bynk.toml` opts in with
    ```
 
    The receipt is our own signed data, so it calls `Crypto` directly. A
-   context function can declare `given`, just as a handler does:
+   context function can declare `given`, just as a handler does. `Secrets.get`
+   gives an opaque `Secret`, so `reveal()` marks the one place its text is read:
 
    ```bynk
    fn receiptFor(paymentId: String) -> Effect[Option[String]] given Crypto, Secrets {
@@ -57,7 +58,7 @@ with `bynk.crypto` yourself. It is experimental, so `bynk.toml` opts in with
    	match key {
    		None => Effect.pure(None),
    		Some(k) => {
-   			let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(k), Bytes.fromUtf8(paymentId))
+   			let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(k.reveal()), Bytes.fromUtf8(paymentId))
    			Effect.pure(Some(mac.toHex()))
    		},
    	}

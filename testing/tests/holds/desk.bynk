@@ -8,6 +8,8 @@ case needs a different answer; every other operation keeps its double.
 ---
 suite holds.desk
 
+uses holds.policy
+
 consumes bynk { Clock }
 consumes bynk.cloudflare { Kv }
 
@@ -73,7 +75,7 @@ case "a lapsed hold's id can be placed again" {
 
 case "the store is told to drop a hold when it lapses" {
 	let _ <- api.POST("/holds", anyRequest()) by Visitor
-	expect Kv.putTtl called once with ttlSeconds == 900
+	expect Kv.putTtl called once with ttl == HoldFor
 }
 
 case "a failing store faults the lookup" {

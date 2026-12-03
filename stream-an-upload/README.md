@@ -35,7 +35,7 @@ on PUT("/videos/:name") (
 	if size <= 0 {
 		BadRequest("Content-Length must be positive")
 	} else if size > MaxVideo {
-		PayloadTooLarge("a video is at most 2 GB")
+		PayloadTooLarge("a video is at most 500 MB")
 	} else {
 		let _ <- Videos.putStream(name, body, size)
 		NoContent
@@ -49,8 +49,8 @@ leave half a video behind. A browser that `PUT`s a `File` sends a length. An
 upload sent chunked has none, so the handler refuses it.
 
 The claimed length is checked before the write starts. Zero or less is a
-`400`, and more than `MaxVideo`, the same two gigabytes as the service's
-`maxBody`, is a `413` at once, rather than after two gigabytes have streamed
+`400`, and more than `MaxVideo`, the same 500 MB as the service's
+`maxBody`, is a `413` at once, rather than after 500 MB has streamed
 into R2 and the router has cut the read off.
 
 Anyone may call this route, and `putStream` replaces whatever is stored under

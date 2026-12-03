@@ -40,7 +40,7 @@ type Ticket = {
 
 --- The ticket to pick up next: the smallest one, so `min`, not `max`.
 fn nextUp(ts: List[Ticket]) -> Option[Ticket] {
-	min(ts)
+	ts.min()
 }
 
 --- The whole queue, in working order.

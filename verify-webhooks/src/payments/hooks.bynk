@@ -45,7 +45,7 @@ fn receiptFor(paymentId: String) -> Effect[Option[String]] given Crypto, Secrets
 	match key {
 		None => Effect.pure(None),
 		Some(k) => {
-			let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(k), Bytes.fromUtf8(paymentId))
+			let mac <- Crypto.hmac(Sha256, Bytes.fromUtf8(k.reveal()), Bytes.fromUtf8(paymentId))
 			Effect.pure(Some(mac.toHex()))
 		},
 	}
@@ -72,7 +72,7 @@ service verifyReceipt {
 	Whether `receipt` is the one we issued for `paymentId`. `verifyHmac` compares
 	in constant time, so how long it takes doesn't reveal how much of it matched.
 	---
-	on call(paymentId: String, receipt: String) -> Effect[Bool] given Crypto, Secrets {
+	on call(paymentId: String, receipt: String) -> Effect[Bool] by Caller given Crypto, Secrets {
 		let key <- Secrets.get("RECEIPT_KEY")
 		match key {
 			None => Effect.pure(false),
@@ -80,7 +80,7 @@ service verifyReceipt {
 				None => Effect.pure(false),
 				Some(mac) => Crypto.verifyHmac(
 					Sha256,
-					Bytes.fromUtf8(k),
+					Bytes.fromUtf8(k.reveal()),
 					Bytes.fromUtf8(paymentId),
 					mac
 				),

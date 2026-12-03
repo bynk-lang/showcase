@@ -64,7 +64,7 @@ safe to do twice, and read `Err(TimedOut)` as "I didn't wait to find out", not
 
    ```bynk
    	stub Prices.get("east", _) returns 13 after 2.seconds
-   	stub Prices.get("west", _) returns 12 after 1.seconds
+   	stub Prices.get("west", _) returns 12 after 1.second
    ```
 
    The cases cover the faster mirror winning, a fast fault losing the race, a

@@ -47,7 +47,7 @@ type Sorted[T: Ord] = {
 }
 
 fn Sorted.fromList(xs: List[T]) -> Sorted[T] {
-	Sorted { items: sort(xs) }
+	Sorted { items: xs.sort() }
 }
 
 fn Sorted.empty() -> Sorted[T] {
@@ -74,7 +74,7 @@ type Ticket = {
 ```
 
 A `Ticket` compares by priority, then by `opened`, then by `id`. With that in
-place, the generic code applies directly: `min(ts)` picks the next ticket,
+place, the generic code applies directly: `ts.min()` picks the next ticket,
 `Sorted.fromList(ts)` gives the worklist, and `clamp(p, Normal, Low)` stops an
 automatic rule from setting `Urgent`. `Team` is a record of `String`s, so it is
 a `Key` with nothing to declare, and `countBy(ts, (t) => t.team)` returns a

@@ -9,9 +9,10 @@ note.
 JSON from outside is just text. `Json.decode[Signup](raw)` checks it against the
 type and returns `Result[Signup, DecodeError]`. The check covers the shape (fields
 and base types) and every refinement, so an `Ok` value is already valid and no
-separate `.of` step is needed. A failure is a `DecodeError` with three `String`
-fields: `kind` (`Malformed`, `StructuralMismatch` or `RefinementViolation`), `path`
-(such as `$.age`) and `message`.
+separate `.of` step is needed. A failure is a `DecodeError` with three
+fields: `kind`, a `DecodeErrorKind` from `bynk.decode` (such as `Malformed`,
+`StructuralMismatch` or `RefinementViolation`), and two `String`s, `path` (such as
+`$.age`) and `message`.
 
 ## Walkthrough
 

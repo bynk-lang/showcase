@@ -54,7 +54,7 @@ type Sorted[T: Ord] = {
 
 --- Sorts `xs` once, on the way in. `T` is inferred from the argument.
 fn Sorted.fromList(xs: List[T]) -> Sorted[T] {
-	Sorted { items: sort(xs) }
+	Sorted { items: xs.sort() }
 }
 
 ---
@@ -70,7 +70,7 @@ A copy with `x` added in its place. Re-sorting keeps this short. An ordered
 insert into the already-sorted list would be O(n) rather than O(n log n).
 ---
 fn Sorted.insert(self, x: T) -> Sorted[T] {
-	Sorted { items: sort(self.items.prepend(x)) }
+	Sorted { items: self.items.prepend(x).sort() }
 }
 
 --- The smallest item, or `None` when empty.

@@ -77,7 +77,8 @@ type QuoteRequest = {
 
 **`tests/postage/desk.bynk`** runs at the `system` tier with raw `Wire(...)`
 bodies: a body with no options, one option, both options, and an overweight
-parcel refused before the handler runs. An enum travels as `{"kind": "…"}`.
+parcel refused before the handler runs. An enum can be sent as its variant's name, such as
+`"Express"`, or as `{"kind": "Express"}`.
 
 The two visibility errors above can't be written as passing tests, so here is
 what the compiler prints for each edit:
@@ -95,8 +96,8 @@ second from adding `fn band(weight: Grams) -> Band` to the library.
 ```sh
 bynk test .
 bynk dev        # then:
-curl -X POST localhost:8787/quotes \
-  -d '{"weight": 4200, "options": {"speed": {"kind": "Express"}}}'
+curl -X POST localhost:8787/quotes -H 'content-type: application/json' \
+  -d '{"weight": 4200, "options": {"speed": "Express"}}'
 ```
 
 ## Read next

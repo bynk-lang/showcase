@@ -1,4 +1,6 @@
 suite orders.web as system {
+	uses orders.stock
+
 	case "a valid line is quoted" {
 		let r <- api.POST("/quotes", Line { sku: "TEA-0042", qty: 2 }) by Visitor
 		expect r is Ok(500)

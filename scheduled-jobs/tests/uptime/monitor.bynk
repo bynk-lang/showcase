@@ -24,7 +24,7 @@ case "a healthy answer is recorded and moves seenUp to the scheduled time" {
 		name: "shop",
 		url: "https://shop.test",
 	}) by Operator("ops")
-	let r <- jobs.schedule("*/5 * * * *", 300000)
+	let r <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(300000))
 	expect r is Ok(_)
 	expect Fetch.send called once with req.url == "https://shop.test"
 	let t <- api.GET("/targets/:name", "shop") by Visitor
@@ -43,14 +43,14 @@ case "an upstream that is down is recorded, and the run still succeeds" {
 		name: "shop",
 		url: "https://shop.test",
 	}) by Operator("ops")
-	let r <- jobs.schedule("*/5 * * * *", 300000)
+	let r <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(300000))
 	expect r is Ok(_)
 	let t <- api.GET("/targets/:name", "shop") by Visitor
 	expect t is Ok(Target { last: Unreachable, .. })
 }
 
 case "with nothing to watch the probe sends nothing" {
-	let r <- jobs.schedule("*/5 * * * *", 300000)
+	let r <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(300000))
 	expect r is Ok(_)
 	expect Fetch.send never called
 }
@@ -61,8 +61,8 @@ case "a healthy probe keeps a target past the nightly sweep" {
 		name: "shop",
 		url: "https://shop.test",
 	}) by Operator("ops")
-	let _ <- jobs.schedule("*/5 * * * *", 11100000)
-	let r <- jobs.schedule("0 3 * * *", 97200000)
+	let _ <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(11100000))
+	let r <- jobs.schedule("0 3 * * *", Instant.fromEpochMillis(97200000))
 	expect r is Ok(_)
 	expect Logger.info never called
 	let t <- api.GET("/targets/:name", "shop") by Visitor
@@ -75,8 +75,8 @@ case "a 5xx is no sign of life, so the sweep retires the target" {
 		name: "shop",
 		url: "https://shop.test",
 	}) by Operator("ops")
-	let _ <- jobs.schedule("*/5 * * * *", 11100000)
-	let r <- jobs.schedule("0 3 * * *", 97200000)
+	let _ <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(11100000))
+	let r <- jobs.schedule("0 3 * * *", Instant.fromEpochMillis(97200000))
 	expect r is Ok(_)
 	expect Logger.info called once with msg == "stopped watching shop"
 	let t <- api.GET("/targets/:name", "shop") by Visitor
@@ -125,7 +125,7 @@ case "a target that hangs times out while the others are still probed" {
 		name: "shop",
 		url: "https://shop.test",
 	}) by Operator("ops")
-	let r <- jobs.schedule("*/5 * * * *", 300000)
+	let r <- jobs.schedule("*/5 * * * *", Instant.fromEpochMillis(300000))
 	expect r is Ok(_)
 	expect Fetch.send called 2 times
 	let slow <- api.GET("/targets/:name", "api") by Visitor

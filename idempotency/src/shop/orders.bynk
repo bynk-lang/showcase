@@ -63,7 +63,7 @@ provides Warehouse = HttpWarehouse given Fetch, Secrets {
 			Some(url) => {
 				let res <- Fetch.send(Request {
 					method: Post,
-					url: "\(url)/reservations/\(sku)?quantity=\(quantity)",
+					url: "\(url.reveal())/reservations/\(sku)?quantity=\(quantity)",
 					contentType: None,
 					authorization: None,
 					headers: Map.empty().insert("Idempotency-Key", key),

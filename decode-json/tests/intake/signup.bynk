@@ -1,4 +1,6 @@
 suite intake.signup {
+	uses bynk.decode
+
 	case "a well-formed payload decodes" {
 		expect parse("{\"name\": \"Ada\", \"age\": 36}") is Ok(_)
 	}
@@ -13,17 +15,17 @@ suite intake.signup {
 	}
 
 	case "malformed JSON is Malformed" {
-		expect kindOf("{not json") == "Malformed"
+		expect kindOf("{not json") == Some(Malformed)
 	}
 
 	case "a wrong base type is a structural mismatch" {
-		expect kindOf("{\"name\": \"Ada\", \"age\": \"old\"}") == "StructuralMismatch"
-		expect kindOf("{\"age\": 36}") == "StructuralMismatch"
+		expect kindOf("{\"name\": \"Ada\", \"age\": \"old\"}") == Some(StructuralMismatch)
+		expect kindOf("{\"age\": 36}") == Some(StructuralMismatch)
 	}
 
 	case "a refinement is enforced during decode" {
-		expect kindOf("{\"name\": \"\", \"age\": 36}") == "RefinementViolation"
-		expect kindOf("{\"name\": \"Ada\", \"age\": 5}") == "RefinementViolation"
+		expect kindOf("{\"name\": \"\", \"age\": 36}") == Some(RefinementViolation)
+		expect kindOf("{\"name\": \"Ada\", \"age\": 5}") == Some(RefinementViolation)
 	}
 
 	case "the error says where" {
@@ -42,7 +44,7 @@ suite intake.signup {
 	case "YAML gets the same refinements and paths" {
 		match fromYaml("name: Ada\nage: 5\n") {
 			Err(e) => {
-				expect e.kind == "RefinementViolation"
+				expect e.kind == RefinementViolation
 				expect e.path == "$.age"
 			},
 			Ok(_) => expect false,
@@ -58,7 +60,7 @@ suite intake.signup {
 		expect r == Ok(Signup { name: "Ada", age: 36, note: Some("no") })
 		match fromYaml("name: 1234\nage: 36\n") {
 			Err(e) => {
-				expect e.kind == "StructuralMismatch"
+				expect e.kind == StructuralMismatch
 				expect e.path == "$.name"
 			},
 			Ok(_) => expect false,
@@ -67,7 +69,7 @@ suite intake.signup {
 
 	case "YAML that could smuggle structure is refused, not followed" {
 		match fromYaml("name: &n Ada\nage: 36\n") {
-			Err(e) => expect e.kind == "UnsupportedAnchor",
+			Err(e) => expect e.kind == UnsupportedAnchor,
 			Ok(_) => expect false,
 		}
 	}

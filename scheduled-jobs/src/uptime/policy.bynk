@@ -4,7 +4,7 @@ commons uptime.policy
 How long a target may go without a healthy answer before the nightly sweep
 stops watching it.
 ---
-const GiveUpAfter: Duration = 1.days
+const GiveUpAfter: Duration = 1.day
 
 --- A target is healthy when it answers with a 2xx or 3xx status.
 fn isHealthy(status: Int) -> Bool {

@@ -5,6 +5,8 @@ built against the old one are still live.
 ---
 context shop.payment
 
+exports transparent { Charge }
+
 --- What a caller asks to be charged.
 type Charge = {
 	pence: Int,
@@ -25,7 +27,7 @@ type Authorisation = {
 }
 
 service authorise {
-	on call(charge: Charge) -> Effect[Authorisation] {
+	on call(charge: Charge) -> Effect[Authorisation] by Caller {
 		Authorisation {
 			approved: charge.currency == "GBP" && charge.pence <= 10_000,
 			method: if charge.pence <= 1_000 { "wallet" } else { "card" },

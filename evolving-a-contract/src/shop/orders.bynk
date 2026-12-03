@@ -5,10 +5,11 @@ tell a caller that was built against a different one.
 ---
 context shop.orders
 
+consumes shop.payment { Charge }
 consumes shop.payment as Payment
 
 service place {
-	on call(pence: Int) -> Effect[String] {
+	on call(pence: Int) -> Effect[String] by Caller {
 		// No `currency`: the field's default fills it in, as it does for a
 		// caller compiled before the field existed.
 		let a <- Payment.authorise(Charge { pence: pence })

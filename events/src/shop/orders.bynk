@@ -35,7 +35,7 @@ service checkout {
 		customer: String,
 		region: Region,
 		totalPence: Int
-	) -> Effect[Result[(), String]] given Events {
+	) -> Effect[Result[(), String]] by Caller given Events {
 		if totalPence <= 0 {
 			Err("an order must cost something")
 		} else {

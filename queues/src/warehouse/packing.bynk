@@ -98,7 +98,7 @@ service packer from queue("packing") {
 	- A job that can never be packed: `Ack` to drop it, because retrying a poison
 	  message only delays the dead-letter queue.
 	---
-	on message(job: PackJob) -> Effect[QueueResult] given Logger {
+	on message(job: PackJob) -> Effect[QueueResult] by Producer given Logger {
 		match Sku.of(job.sku) {
 			Err(_) => {
 				do Logger.warn("dropping a job for unknown SKU \(job.sku)").detach()
