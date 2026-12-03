@@ -32,6 +32,8 @@ case "a body that isn't a form is a 415" {
 }
 
 // A typed body is sent as the `FormData` it encodes to, a `Blob` per `File`.
+// It is valid by construction, so nothing can reject it and the call returns
+// the handler's result itself.
 case "a typed upload is sent as multipart and decoded" {
 	let photo = File {
 		filename: Some("cat.jpg"),
@@ -39,7 +41,7 @@ case "a typed upload is sent as multipart and decoded" {
 		bytes: Bytes.fromUtf8("meow"),
 	}
 	let r <- site.POST("/photos", PhotoForm { caption: Some("Tom"), photo: photo })
-	expect r is Handled(Ok("received 4 bytes"))
+	expect r == Ok("received 4 bytes")
 }
 
 // A multipart `Wire(…)` body is framed with the boundary `bynk-boundary`.
