@@ -15,16 +15,16 @@ What happens to a message to support. Pure, so a case can try every branch,
 including a sender whose domain passed DMARC, which a suite can't produce.
 
 `mail.from` is the envelope sender, which anyone can write, so it decides
-nothing. `verified` says whether Cloudflare's DMARC check found that the domain
-in the message's `From` header vouched for it, and only that earns an automatic
-reply. Never to another robot, though: see `isAutomated`.
+nothing. `dmarc` is Cloudflare's verdict on whether the domain in the message's
+`From` header vouched for it, and only a pass earns an automatic reply. Never to
+another robot, though: see `isAutomated`.
 ---
-fn triage(mail: InboundEmail, verified: Bool) -> EmailVerdict {
+fn triage(mail: InboundEmail, dmarc: DmarcVerdict) -> EmailVerdict {
 	if mail.size > MaxSize {
 		Reject("message too large")
 	} else if mail.subject.toLower().contains("refund") {
 		Forward("billing@shop.example")
-	} else if verified && !isAutomated(mail) {
+	} else if dmarc == DmarcPass && !isAutomated(mail) {
 		Reply(EmailReply { text: Some("Thanks, we have your message and will be in touch.") })
 	} else {
 		Accept
@@ -62,7 +62,7 @@ fn isAutomated(mail: InboundEmail) -> Bool {
 
 service support from email("support@shop.example") {
 	on message(mail: InboundEmail) -> Effect[EmailVerdict] by s: Sender {
-		triage(mail, s.identity.dmarc == DmarcPass)
+		triage(mail, s.identity.dmarc)
 	}
 }
 

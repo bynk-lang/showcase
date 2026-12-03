@@ -72,10 +72,10 @@ straight away; without that key, an unknown SKU would be "ordered", because an
 [`tests/depot/stock.bynk`](tests/depot/stock.bynk) runs on PGlite: each case
 starts from an empty database with `schema.sql` applied, so the `CHECK`, the
 foreign key and the rollback all happen for real. One case counts the orders
-after a refused second order, calling `Main.first` directly, and finds just
-the first: the second's row was inserted and then rolled back. A `stub` still
-answers before the database, which is how the last case forces a `PgConnection`
-outage.
+after a refused second order, reading the count into a suite-local `Counted`
+with `Main.firstAs`, and finds just the first: the second's row was inserted
+and then rolled back. A `stub` still answers before the database, which is how
+the last case forces a `PgConnection` outage.
 
 ## Run it
 

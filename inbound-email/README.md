@@ -42,12 +42,12 @@ how a bounce arrives even when it carries none of those headers.
 pure function, so every branch can be tested:
 
 ```bynk
-fn triage(mail: InboundEmail, verified: Bool) -> EmailVerdict {
+fn triage(mail: InboundEmail, dmarc: DmarcVerdict) -> EmailVerdict {
 	if mail.size > MaxSize {
 		Reject("message too large")
 	} else if mail.subject.toLower().contains("refund") {
 		Forward("billing@shop.example")
-	} else if verified && !isAutomated(mail) {
+	} else if dmarc == DmarcPass && !isAutomated(mail) {
 		Reply(EmailReply { text: Some("Thanks, we have your message and will be in touch.") })
 	} else {
 		Accept
@@ -55,12 +55,12 @@ fn triage(mail: InboundEmail, verified: Bool) -> EmailVerdict {
 }
 ```
 
-The service works out `verified` from the `Sender` it runs as:
+The service passes on the verdict from the `Sender` it runs as:
 
 ```bynk
 service support from email("support@shop.example") {
 	on message(mail: InboundEmail) -> Effect[EmailVerdict] by s: Sender {
-		triage(mail, s.identity.dmarc == DmarcPass)
+		triage(mail, s.identity.dmarc)
 	}
 }
 ```
@@ -72,9 +72,9 @@ on the domain and refuses it. A named address always beats the catch-all.
 only the fields each case is about; the rest have defaults. `support.message(…)`
 runs the handler with no Worker and no mail. A suite has no Email Routing, so the
 sender's verdict there is always `DmarcNone`, and the reply branch is tested
-through `triage` with `verified` true and false. Two more cases pin a refund
-spotted whatever its case, and an out-of-office, a bulk digest or a bounce left
-unanswered even when verified.
+through `triage` with `DmarcPass`, `DmarcFail` and `DmarcNone`. Two more cases
+pin a refund spotted whatever its case, and an out-of-office, a bulk digest or a
+bounce left unanswered even when DMARC passed.
 
 ## Run it
 

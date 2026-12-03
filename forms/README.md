@@ -79,7 +79,8 @@ expect r is Rejected(RefinementViolation(_))
 The same suite checks the router's other refusals: a JSON body sent to the form
 route is `Rejected(UnsupportedMediaType(_))`, a `415`, and a 512 KiB photo,
 under `maxBody` but over `maxFile`, is `Rejected(PayloadTooLarge(_))`, a `413`.
-Neither reaches a handler.
+Neither reaches a handler. An upload goes both ways: as the raw multipart text,
+and as a typed `PhotoForm` whose `File` the driver encodes as `FormData`.
 
 A form post is a simple request in CORS terms, so another site's page can
 submit to this route. Nothing here authenticates the submitter: a real sign-up

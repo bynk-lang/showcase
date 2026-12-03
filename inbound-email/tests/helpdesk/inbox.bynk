@@ -6,7 +6,7 @@ case writes only what it's about. In a suite the sender's DMARC verdict is
 ---
 suite helpdesk.inbox
 
-consumes bynk.cloudflare { EmailVerdict, InboundEmail }
+consumes bynk.cloudflare { DmarcVerdict, EmailVerdict, InboundEmail }
 
 fn mailAbout(subject: String) -> InboundEmail {
 	InboundEmail {
@@ -22,8 +22,8 @@ case "a refund request goes to billing" {
 }
 
 case "a refund is spotted whatever its case" {
-	expect triage(mailAbout("Refund for order 1042"), false) is Forward(_)
-	expect triage(mailAbout("REFUND PLEASE"), false) is Forward(_)
+	expect triage(mailAbout("Refund for order 1042"), DmarcFail) is Forward(_)
+	expect triage(mailAbout("REFUND PLEASE"), DmarcFail) is Forward(_)
 }
 
 case "an unverified sender's question is accepted, not answered" {
@@ -32,13 +32,10 @@ case "an unverified sender's question is accepted, not answered" {
 }
 
 case "a verified sender gets a reply" {
-	expect triage(mailAbout("where is my parcel?"), true) is Reply(_)
+	expect triage(mailAbout("where is my parcel?"), DmarcPass) is Reply(_)
 }
 
-// A message carrying one header, as a robot's mail would. Built in a function
-// because a `let`-bound `InboundEmail` literal that leaves `text` and `html` to
-// their defaults can't be passed to `triage` yet: its generated TypeScript
-// doesn't type-check (https://github.com/bynk-lang/bynk/issues/3404).
+// A message carrying one header, as a robot's mail would.
 fn mailWithHeader(name: String, value: String) -> InboundEmail {
 	let none: Map[String, String] = Map.empty()
 	InboundEmail {
@@ -50,28 +47,25 @@ fn mailWithHeader(name: String, value: String) -> InboundEmail {
 }
 
 case "an auto-reply is never answered, even from a verified sender" {
-	expect triage(mailWithHeader("auto-submitted", "auto-replied"), true) is Accept
-	expect triage(mailWithHeader("precedence", "bulk"), true) is Accept
-	expect triage(mailWithHeader("list-id", "<news.example.org>"), true) is Accept
-	expect triage(mailWithHeader("auto-submitted", "no"), true) is Reply(_)
+	expect triage(mailWithHeader("auto-submitted", "auto-replied"), DmarcPass) is Accept
+	expect triage(mailWithHeader("precedence", "bulk"), DmarcPass) is Accept
+	expect triage(mailWithHeader("list-id", "<news.example.org>"), DmarcPass) is Accept
+	expect triage(mailWithHeader("auto-submitted", "no"), DmarcPass) is Reply(_)
 }
 
-// A bounce, from the null sender. Built in a function for the same reason as
-// `mailWithHeader`.
-fn bounce() -> InboundEmail {
-	InboundEmail {
+case "a bounce is never answered, even with no robot headers" {
+	// From the null sender, the one sign a bounce always carries.
+	let bounce = InboundEmail {
 		from: "",
 		to: "support@shop.example",
 		subject: "Undelivered Mail Returned to Sender",
 	}
-}
-
-case "a bounce is never answered, even with no robot headers" {
-	expect triage(bounce(), true) is Accept
+	expect triage(bounce, DmarcPass) is Accept
 }
 
 case "an unverified sender never earns a reply" {
-	expect triage(mailAbout("where is my parcel?"), false) is Accept
+	expect triage(mailAbout("where is my parcel?"), DmarcFail) is Accept
+	expect triage(mailAbout("where is my parcel?"), DmarcNone) is Accept
 }
 
 case "an oversized message is refused unread" {
