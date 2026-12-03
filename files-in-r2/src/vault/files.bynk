@@ -13,7 +13,13 @@ service api from http {
 	---
 	Store a file, once. `Absent` creates only, so a second upload to the same key
 	writes nothing and is a `Conflict`.
+
+	`@raw` hands the handler the request's bytes as they are. Anyone may call
+	this route and the whole file is held in memory, so `@limit` says how much a
+	client may send: a bigger body is a `413` before the handler runs.
 	---
+	@raw(contentType: "application/octet-stream")
+	@limit(maxBody: 5_000_000)
 	on PUT("/files/:key") (
 		key: String,
 		body: Bytes
