@@ -8,6 +8,11 @@ suite depot.stock
 
 consumes bynk.cloudflare { PgError }
 
+--- A count read back with `firstAs`, a row type only this suite needs.
+type Counted = {
+	n: Int,
+}
+
 case "a fresh database has no stock" {
 	let r <- depot.GET("/stock") by Visitor
 	expect r == Ok([])
@@ -34,11 +39,9 @@ case "an order that would go below zero rolls back whole" {
 	let again <- depot.POST("/orders/:sku", "tea") by Visitor
 	expect again is Conflict(_)
 	// The second order's row went in before the decrement failed, so a count of
-	// one means the transaction really rolled it back. `first` gives the row as
-	// JSON text.
-	// (`firstAs` in a case fails to build until bynk-lang/bynk#3398 is fixed.)
-	let orders <- Main.first("SELECT count(*)::int AS n FROM orders", [])
-	expect orders == Ok(Some("{\"n\":1}"))
+	// one means the transaction really rolled it back.
+	let orders <- Main.firstAs[Counted]("FROM (SELECT count(*)::int AS n FROM orders) AS c", [])
+	expect orders == Ok(Some(Counted { n: 1 }))
 }
 
 case "an unknown SKU can't be ordered" {
