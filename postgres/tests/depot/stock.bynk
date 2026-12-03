@@ -40,7 +40,7 @@ case "an order that would go below zero rolls back whole" {
 	expect again is Conflict(_)
 	// The second order's row went in before the decrement failed, so a count of
 	// one means the transaction really rolled it back.
-	let orders <- Main.firstAs[Counted]("FROM (SELECT count(*) AS n FROM orders) AS c", [])
+	let orders <- Main.firstAs[Counted]("FROM (SELECT count(*)::int AS n FROM orders) AS c", [])
 	expect orders == Ok(Some(Counted { n: 1 }))
 }
 
