@@ -55,4 +55,44 @@ suite desk.site as system {
 		) by User("ada")
 		expect r is Ok("ada")
 	}
+
+	// Sign-in is checked too, though it takes no cookie: it issues one. No
+	// accounts service is configured here, so a request that passes the check
+	// gets as far as the password and is answered `Unauthorized`.
+	fn ada() -> Login {
+		Login {
+			user: "ada",
+			password: "correct horse",
+		}
+	}
+
+	case "a sign-in from the site's own page reaches the password check" {
+		let r <- site.POST("/login", ada()) by Visitor
+		expect r is Unauthorized
+	}
+
+	case "a sign-in from a listed origin reaches the password check" {
+		let r <- site.POST(
+			"/login",
+			ada(),
+			RequestHeaders.of(["Sec-Fetch-Site: cross-site", "Origin: https://desk.example.com"])
+		) by Visitor
+		expect r is Unauthorized
+	}
+
+	case "a sign-in from any other site is refused" {
+		let r <- site.POST(
+			"/login",
+			ada(),
+			RequestHeaders.of(["Sec-Fetch-Site: cross-site", "Origin: https://evil.example"])
+		) by Visitor
+		expect r is Forbidden
+	}
+
+	// A script or native app sends neither header unless told to. The driver
+	// always sends `Sec-Fetch-Site`, so an empty one stands in for that here.
+	case "a sign-in that doesn't say where it's from is refused" {
+		let r <- site.POST("/login", ada(), RequestHeaders.of(["Sec-Fetch-Site: "])) by Visitor
+		expect r is Forbidden
+	}
 }
