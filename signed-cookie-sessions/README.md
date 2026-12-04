@@ -30,6 +30,13 @@ by a `SignedCookie` actor also checks where the request came from: the site's
 own pages pass, and another origin passes only if the service's `cors` lists it
 with `credentials: true`. Everything else is a `403`, cookie and all.
 
+A route that calls `User.issue` is checked the same way, even though it takes no
+cookie, so another site's page can't sign a browser in to an account of its
+choosing. Here that's `/login`. A script or native app sends neither
+`Sec-Fetch-Site` nor `Origin` by itself, so it gets a `403` too: it has to send
+a listed `Origin` or `Sec-Fetch-Site: same-origin`. A client that isn't a browser
+is usually better served by a route with a `Bearer` actor.
+
 What it doesn't do: the cookie is signed, not encrypted, so never put a secret
 in the identity. And it can't be revoked before its `ttl`: `expire()` clears
 the browser's copy, not a copy someone already took. Keep the `ttl` short, or
@@ -80,6 +87,11 @@ let r <- site.POST(
 ) by User("ada")
 expect r is Forbidden
 ```
+
+The same headers probe `/login`. The `system` suite doesn't stub `Accounts`, and
+`ACCOUNTS_URL` isn't set, so the real provider fails closed: a sign-in that
+passes the check answers `401` from the password check, and one that doesn't is
+a `403`.
 
 ## Run it
 
