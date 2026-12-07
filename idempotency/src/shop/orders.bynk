@@ -113,10 +113,11 @@ service orders from http {
 	remembers nothing. A 4xx, such as out of stock, is a finished answer and
 	keeps the claim.
 	---
-	on POST("/orders") (
-		headers: RequestHeaders,
-		body: OrderRequest
-	) -> Effect[HttpResult[String]] by Visitor given Idempotency, Warehouse, Logger {
+	on POST("/orders") (headers: RequestHeaders, body: OrderRequest)
+		-> Effect[HttpResult[String]]
+		by Visitor
+		given Idempotency, Warehouse, Logger
+	{
 		let Some(key) = headers.get("idempotency-key") else {
 			BadRequest("send an Idempotency-Key header")
 		}

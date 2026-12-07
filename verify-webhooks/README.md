@@ -43,9 +43,11 @@ with `bynk.crypto` yourself. It is experimental, so `bynk.toml` opts in with
    The handler names it, and does nothing about signatures itself:
 
    ```bynk
-   	on POST("/webhooks/payment") (
-   		body: Payment
-   	) -> Effect[HttpResult[String]] by Processor given Crypto, Secrets {
+   	on POST("/webhooks/payment") (body: Payment)
+   		-> Effect[HttpResult[String]]
+   		by Processor
+   		given Crypto, Secrets
+   	{
    ```
 
    The receipt is our own signed data, so it calls `Crypto` directly. A

@@ -128,10 +128,10 @@ service api from http {
 		Ok(ticket)
 	}
 
-	on POST("/tickets/:id/start") (
-		id: TicketId,
-		body: StartRequest
-	) -> Effect[HttpResult[Status]] by Visitor {
+	on POST("/tickets/:id/start") (id: TicketId, body: StartRequest)
+		-> Effect[HttpResult[Status]]
+		by Visitor
+	{
 		let outcome <- Ticket(id).start(body.engineer)
 		reply(outcome)
 	}

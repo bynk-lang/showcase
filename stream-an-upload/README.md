@@ -23,11 +23,11 @@ an agent or another service. Store where it went, not the bytes.
 
 ```bynk
 @raw(contentType: "video/mp4")
-on PUT("/videos/:name") (
-	name: String,
-	headers: RequestHeaders,
-	body: Stream[Bytes]
-) -> Effect[HttpResult[()]] by Visitor given Videos {
+on PUT("/videos/:name") (name: String, headers: RequestHeaders, body: Stream[Bytes])
+	-> Effect[HttpResult[()]]
+	by Visitor
+	given Videos
+{
 	let Some(length) = headers.get("content-length") else {
 		BadRequest("send a Content-Length")
 	}

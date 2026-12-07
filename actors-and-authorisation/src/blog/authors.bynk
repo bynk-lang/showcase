@@ -17,10 +17,10 @@ expired token is a `401` before any handler runs.
 actor Author { auth = Bearer(secret = "AUTH_JWT_SECRET"), identity = UserId }
 
 ---
-An author whose token also carries a `moderator` claim. A plain author's token
+An author whose token also carries `"moderator": true`. A plain author's token
 is authenticated but not permitted, so it gets a `403`, not a `401`.
 ---
-actor Moderator = Author where hasClaim("moderator")
+actor Moderator = Author where claims.getBool("moderator") == Some(true)
 
 ---
 One author's bio, keyed by their handle. `PUT /me/bio` addresses

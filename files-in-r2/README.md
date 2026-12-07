@@ -40,10 +40,11 @@ The upload takes the file's bytes as the request body:
 ```bynk
 @raw(contentType: "application/octet-stream")
 @limit(maxBody: 5_000_000)
-on PUT("/files/:key") (
-	key: String,
-	body: Bytes
-) -> Effect[HttpResult[Int]] by Visitor given Archives {
+on PUT("/files/:key") (key: String, body: Bytes)
+	-> Effect[HttpResult[Int]]
+	by Visitor
+	given Archives
+{
 ```
 
 Without `@raw`, a `Bytes` body is a base64 string inside JSON. With it, the

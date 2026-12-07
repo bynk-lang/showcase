@@ -65,9 +65,11 @@ service api from http {
 	stops waiting for it. A failure in a detached effect is reported by the
 	runtime, not lost.
 	---
-	on POST("/orders") (
-		body: Order
-	) -> Effect[HttpResult[String]] by Visitor given Packing, Logger {
+	on POST("/orders") (body: Order)
+		-> Effect[HttpResult[String]]
+		by Visitor
+		given Packing, Logger
+	{
 		let _ <- Packing.sendValue(PackJob { sku: body.sku, quantity: body.quantity })
 		do Logger.info("queued \(body.quantity) x \(body.sku)").detach()
 		Accepted("queued")

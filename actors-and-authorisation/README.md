@@ -13,9 +13,10 @@ caller is verified (here a `Bearer` JWT) and which type its identity becomes.
 The compiler emits the verification and fails closed: a missing, forged or
 expired token is a `401` and the body never runs.
 
-A refinement actor (`Moderator = Author where hasClaim("moderator")`) adds an
-authorisation rule on top. A valid token without the claim is a `403`, so "who
-are you?" stays distinct from "you may not".
+A refinement actor adds an authorisation rule on top, written as an expression
+over the token's `claims`. A valid token that fails it is a `403`, so "who are
+you?" stays distinct from "you may not". The rule here asks for the boolean
+`true`: a `moderator` claim of `false`, or of the string `"true"`, is refused.
 
 The handler sees only a sealed identity, `a.identity`. Using it as an agent key
 means a write can only ever reach the caller's own data. There's no `userId`
@@ -31,7 +32,7 @@ actor Author { auth = Bearer(secret = "AUTH_JWT_SECRET"), identity = UserId }
 ```
 
 ```bynk
-actor Moderator = Author where hasClaim("moderator")
+actor Moderator = Author where claims.getBool("moderator") == Some(true)
 ```
 
 The service header sets `by Visitor` as the default, so the `GET` is public. The

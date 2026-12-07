@@ -56,9 +56,11 @@ service webhooks from http {
 	Accept a verified payment notice and answer with a receipt for it. By the time
 	this body runs, the signature has already been checked.
 	---
-	on POST("/webhooks/payment") (
-		body: Payment
-	) -> Effect[HttpResult[String]] by Processor given Crypto, Secrets {
+	on POST("/webhooks/payment") (body: Payment)
+		-> Effect[HttpResult[String]]
+		by Processor
+		given Crypto, Secrets
+	{
 		let receipt <- receiptFor(body.id)
 		match receipt {
 			None => ServiceUnavailable("receipts are not configured"),
