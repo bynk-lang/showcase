@@ -37,10 +37,11 @@ service depot from http {
 	}
 
 	--- Set a SKU's level, adding it if it's new.
-	on PUT("/stock/:sku") (
-		sku: Sku,
-		body: Restock
-	) -> Effect[HttpResult[()]] by Visitor given Main {
+	on PUT("/stock/:sku") (sku: Sku, body: Restock)
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Main
+	{
 		let ran <- Main.run(
 			"""sql
 			INSERT INTO stock (sku, qty) VALUES ($1, $2)

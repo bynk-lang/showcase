@@ -59,9 +59,11 @@ service api from http {
 	a log line. It cannot see `Fetch` or `Secrets`, so swapping the provider
 	never changes this code.
 	---
-	on GET("/forecast/:city") (
-		city: String
-	) -> Effect[HttpResult[String]] by Visitor given Forecasts, Logger {
+	on GET("/forecast/:city") (city: String)
+		-> Effect[HttpResult[String]]
+		by Visitor
+		given Forecasts, Logger
+	{
 		match City.of(city) {
 			Err(_) => BadRequest("a city is lowercase letters and hyphens, such as new-york"),
 			Ok(c) => {

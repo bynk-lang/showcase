@@ -30,12 +30,11 @@ service checkout {
 	Place an order and announce it. A refused order returns `Err` before the
 	emit, so nobody hears about an order that never happened.
 	---
-	on call(
-		orderId: String,
-		customer: String,
-		region: Region,
-		totalPence: Int
-	) -> Effect[Result[(), String]] by Caller given Events {
+	on call(orderId: String, customer: String, region: Region, totalPence: Int)
+		-> Effect[Result[(), String]]
+		by Caller
+		given Events
+	{
 		if totalPence <= 0 {
 			Err("an order must cost something")
 		} else {

@@ -20,10 +20,11 @@ service api from http {
 	---
 	@raw(contentType: "application/octet-stream")
 	@limit(maxBody: 5_000_000)
-	on PUT("/files/:key") (
-		key: String,
-		body: Bytes
-	) -> Effect[HttpResult[Int]] by Visitor given Archives {
+	on PUT("/files/:key") (key: String, body: Bytes)
+		-> Effect[HttpResult[Int]]
+		by Visitor
+		given Archives
+	{
 		let stored <- Archives.putWith(key, body, R2Put {
 			contentType: Some("application/octet-stream"),
 			metadata: Map.empty(),
@@ -45,9 +46,11 @@ service api from http {
 	}
 
 	--- The keys under a prefix, in key order.
-	on GET("/folders/:prefix") (
-		prefix: String
-	) -> Effect[HttpResult[List[String]]] by Visitor given Archives {
+	on GET("/folders/:prefix") (prefix: String)
+		-> Effect[HttpResult[List[String]]]
+		by Visitor
+		given Archives
+	{
 		let page <- Archives.list(Some(prefix), None)
 		Ok(page.keys.map((o) => o.key))
 	}

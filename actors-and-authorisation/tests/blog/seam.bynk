@@ -35,6 +35,15 @@ suite blog.authors as system {
 		expect r is Forbidden
 	}
 
+	// `TokenClaims.of` signs strings, so this token says `"true"`, not `true`.
+	case "a moderator claim that is the string true is forbidden" {
+		let r <- api.DELETE(
+			"/authors/:id/bio",
+			"bob"
+		) by Author("ada", TokenClaims.of(["moderator: true"]))
+		expect r is Forbidden
+	}
+
 	case "a moderator is answered" {
 		let r <- api.DELETE("/authors/:id/bio", "bob") by Moderator("mo")
 		expect r is NoContent

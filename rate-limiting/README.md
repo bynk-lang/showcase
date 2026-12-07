@@ -33,7 +33,11 @@ for an exact quota.
    ```
 
    ```bynk
-   	on GET("/search/:token") (token: String) -> Effect[HttpResult[String]] by Visitor given SearchLimit {
+   	on GET("/search/:token") (token: String)
+   		-> Effect[HttpResult[String]]
+   		by Visitor
+   		given SearchLimit
+   	{
    		let allowed <- SearchLimit.allow(token)
    		if allowed {
    			Ok("results")

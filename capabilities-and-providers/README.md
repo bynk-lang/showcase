@@ -56,9 +56,11 @@ visible and swappable:
    The handler sees only the domain capability, plus `Logger` for one warning:
 
    ```bynk
-   on GET("/forecast/:city") (
-   	city: String
-   ) -> Effect[HttpResult[String]] by Visitor given Forecasts, Logger {
+   on GET("/forecast/:city") (city: String)
+   	-> Effect[HttpResult[String]]
+   	by Visitor
+   	given Forecasts, Logger
+   {
    ```
 
 3. **`tests/weather/api.bynk`** stubs `Forecasts` to drive every branch of the

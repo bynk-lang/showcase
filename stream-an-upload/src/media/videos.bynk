@@ -40,11 +40,11 @@ service videos from http {
 	once, as `files-in-r2` does with `onlyIf: Absent`.
 	---
 	@raw(contentType: "video/mp4")
-	on PUT("/videos/:name") (
-		name: String,
-		headers: RequestHeaders,
-		body: Stream[Bytes]
-	) -> Effect[HttpResult[()]] by Visitor given Videos {
+	on PUT("/videos/:name") (name: String, headers: RequestHeaders, body: Stream[Bytes])
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Videos
+	{
 		let Some(length) = headers.get("content-length") else {
 			BadRequest("send a Content-Length")
 		}

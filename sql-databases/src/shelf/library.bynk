@@ -88,9 +88,11 @@ service api from http {
 	}
 
 	--- Mark a book read. An `UPDATE` that changed no row means there was no such book.
-	on POST("/books/:isbn/finished") (
-		isbn: Isbn
-	) -> Effect[HttpResult[()]] by Visitor given Books, Logger {
+	on POST("/books/:isbn/finished") (isbn: Isbn)
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Books, Logger
+	{
 		let r <- Books.run("UPDATE books SET finished = 1 WHERE isbn = ?1", [Text(isbn)])
 		match r {
 			Ok(run) => if run.changes == 0 { NotFound } else { NoContent },
