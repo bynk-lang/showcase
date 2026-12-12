@@ -1,11 +1,10 @@
 ---
 A support desk's ticket queue. The types opt in to an order with
 `derives Ord`, which is all it takes for the generic code in
-`triage.generic` and `bynk.list` to sort, rank and clamp them.
+`triage.generic` and the `List` methods to sort, rank and clamp them.
 ---
 commons triage.tickets
 
-uses bynk.list
 uses triage.generic
 
 ---
