@@ -5,8 +5,6 @@ a caller what it must supply.
 ---
 commons triage.generic
 
-uses bynk.list
-
 ---
 How many times `x` appears in `xs`. Comparing with `==` is the only thing
 this does to a `T`, so `T: Eq` is the whole requirement.
