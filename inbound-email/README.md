@@ -93,6 +93,9 @@ curl -X POST 'http://localhost:8787/cdn-cgi/local/email?from=a@example.org&to=su
   --data-binary @message.eml
 ```
 
+Inbound email is experimental, so `bynk.toml` lists `"bynk.email"` under
+`[unstable] allow`. Bynk 1.1.0 is the first release that asks for it.
+
 ## Read next
 
 - [Receive email](https://bynk-lang.org/book/guides/entry-points/receive-email/)

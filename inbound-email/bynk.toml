@@ -1,3 +1,7 @@
 [project]
 name = "inbound-email"
 version = "0.1.0"
+
+# A service's `from email`, and the types it takes, are still experimental.
+[unstable]
+allow = ["bynk.email"]
