@@ -1,0 +1,48 @@
+suite reviews.web {
+	case "a name and a body are escaped as text" {
+		let r = Review {
+			author: "<b>Ada</b>",
+			website: "",
+			body: "1 < 2 & 3",
+		}
+		let markup = review(r).toString()
+		expect markup.contains("&lt;b&gt;Ada&lt;/b&gt;")
+		expect markup.contains("<p>1 &lt; 2 &amp; 3</p>")
+	}
+
+	case "a web address becomes a link" {
+		let r = Review {
+			author: "Ada",
+			website: "https://ada.example/",
+			body: "",
+		}
+		expect byline(r).toString() == "<a href=\"https://ada.example/\" rel=\"nofollow\">Ada</a>"
+	}
+
+	case "a javascript: address does not" {
+		let r = Review {
+			author: "Mallory",
+			website: "javascript:alert(1)",
+			body: "",
+		}
+		expect byline(r).toString() == "Mallory"
+	}
+
+	case "no reviews says so" {
+		expect reviewList([]).toString() == "<p>No reviews yet.</p>"
+	}
+
+	case "GET / answers a page with nothing hostile in it" {
+		let r <- web.GET("/") by Visitor
+		match r {
+			Page(h) => {
+				let markup = h.toString()
+				expect markup.contains("<title>Reviews</title>")
+				expect markup.contains("<script>") == false
+				expect markup.contains("<img") == false
+				expect markup.contains("javascript:") == false
+			},
+			_ => expect false,
+		}
+	}
+}
