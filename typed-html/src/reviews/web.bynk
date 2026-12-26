@@ -1,0 +1,30 @@
+context reviews.web
+
+uses bynk.html
+uses reviews.page
+
+fn sampleReviews() -> List[Review] {
+	[
+		Review {
+			author: "Ada",
+			website: "https://ada.example/",
+			body: "Five stars. Would buy again.",
+		},
+		Review {
+			author: "<img src=x onerror=alert(1)>",
+			website: "javascript:alert(1)",
+			body: "</p><script>alert(1)</script>",
+		},
+	]
+}
+
+service web from http {
+	security {
+		csp: computed,
+	}
+
+	--- Every review, on one page.
+	on GET("/") () -> Effect[HttpResult[()]] by Visitor {
+		Page(page("Reviews", reviewList(sampleReviews())))
+	}
+}

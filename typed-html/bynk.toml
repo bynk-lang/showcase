@@ -1,0 +1,8 @@
+[project]
+name = "typed-html"
+version = "0.1.0"
+
+# The `Html` type, `html"…"` fragments, `template` and `Page` are still
+# experimental.
+[unstable]
+allow = ["bynk.html.typed"]

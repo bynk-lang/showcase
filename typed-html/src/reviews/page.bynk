@@ -1,0 +1,51 @@
+commons reviews.page
+
+uses bynk.html
+
+asset style = "assets/page.css"
+
+---
+A review as a customer typed it. Nothing in it is trusted.
+---
+type Review = {
+	author: String,
+	website: String,
+	body: String,
+}
+
+---
+The reviewer's name, linked to their website if it's a URL a page may link to.
+---
+fn byline(r: Review) -> Html {
+	match Href.of(r.website) {
+		Some(url) => html"<a href=\"\(url)\" rel=\"nofollow\">\(r.author)</a>",
+		None => Html.text(r.author),
+	}
+}
+
+fn review(r: Review) -> Html {
+	html"""
+	<article class="review">
+		<h2>\(byline(r))</h2>
+		<p>\(r.body)</p>
+	</article>
+	"""
+}
+
+fn reviewList(reviews: List[Review]) -> Html {
+	if reviews.isEmpty() { html"<p>No reviews yet.</p>" } else { Html.join(reviews.map(review)) }
+}
+
+---
+What the page shell needs.
+---
+type PageFields = {
+	title: String,
+	content: Html,
+}
+
+template shell: PageFields = "embeds/page.html"
+
+fn page(title: String, content: Html) -> Html {
+	shell.fill(PageFields { title: title, content: content })
+}
