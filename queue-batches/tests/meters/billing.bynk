@@ -25,6 +25,7 @@ case "billing's list of busy readings comes back" {
 	let r <- billing.batch(oneReading())
 	expect r.retried == [0]
 	expect Fetch.send called once with req.url == "https://billing.test/readings"
+	expect Fetch.send called with req.authorization is Some(_)
 }
 
 case "an error from billing means trying again" {

@@ -15,7 +15,11 @@ Sending an email is easy. Most of the work is deciding what happens around it:
 - **Who it's from.** `@allowedSenders` says which addresses this mailer may use, and
   Cloudflare enforces it.
 - **Who it's to.** A form that emails whatever address is typed in can be used to
-  bother strangers. A rate limit for each address prevents that.
+  bother strangers. One rate limit is for each address typed in, and another for each
+  caller. They slow that down and don't end it, so a busy form needs a challenge
+  such as [Turnstile](https://developers.cloudflare.com/turnstile/) as well.
+- **What it says.** The day goes into the subject, so its type accepts a date and
+  nothing else.
 
 ## Walkthrough
 
@@ -26,8 +30,8 @@ Sending an email is easy. Most of the work is deciding what happens around it:
    allow = ["bynk.cloudflare.Email", "bynk.cloudflare.RateLimit"]
    ```
 
-2. [`src/bistro/tables.bynk`](src/bistro/tables.bynk): the mailer and the limit are
-   each one declaration:
+2. [`src/bistro/tables.bynk`](src/bistro/tables.bynk): the mailer and the limits
+   are each one declaration:
 
    ```bynk
    capability Mail = Email @allowedSenders(["tables@bistro.example"])
@@ -37,7 +41,7 @@ Sending an email is easy. Most of the work is deciding what happens around it:
    booking, sends, and tells the guest whether to expect an email:
 
    ```bynk
-   Ok(_) => Created(Confirmation { reference: body.reference, emailed: true }),
+   Ok(_) => Created(Confirmation { reference: reference, emailed: true }),
    ```
 
 3. [`tests/bistro/tables.bynk`](tests/bistro/tables.bynk): nothing is sent in a test.
@@ -47,6 +51,9 @@ Sending an email is easy. Most of the work is deciding what happens around it:
    ```bynk
    stub Mail.send(_) returns Err(DailyLimit)
    ```
+
+   [`limits.bynk`](tests/bistro/limits.bynk) goes through the router, and shows the
+   caller's limit and the check on the day.
 
 Before a real deploy, turn on Email Sending for your domain in Cloudflare's
 dashboard. `bynk deploy` checks that it's on.

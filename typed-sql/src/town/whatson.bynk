@@ -45,7 +45,7 @@ fn adding(e: Event) -> Sql {
 Events in `town` with `words` in the title, on or after `since`. A typed read
 writes the `SELECT` itself, so this starts at `FROM`.
 ---
-fn matching(town: String, words: String, since: Day) -> Sql {
+fn matching(town: Words, words: String, since: Day) -> Sql {
 	sql"""
 	FROM events
 	WHERE town = \(town)
@@ -61,6 +61,7 @@ type Search = {
 }
 
 service api from http {
+	--- Anyone can add an event here. A real service would have them sign in first.
 	on POST("/events") (body: Event)
 		-> Effect[HttpResult[Event]]
 		by Visitor
@@ -77,7 +78,7 @@ service api from http {
 		}
 	}
 
-	on GET("/towns/:town/events") (town: String, query: Search)
+	on GET("/towns/:town/events") (town: Words, query: Search)
 		-> Effect[HttpResult[List[Event]]]
 		by Visitor
 		given Listings, Logger

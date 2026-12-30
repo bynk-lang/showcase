@@ -50,7 +50,7 @@ a key, and what a key may do.
 3. [`tests/tides/api.bynk`](tests/tides/api.bynk): `by Program("acme")` makes a
    real key and sends it. `by Forged`, `by Unknown`, `by Expired` and `by Revoked`
    send keys that must be refused. Another case has one customer try to end
-   another's key.
+   another's key, and the last reaches the rate limit.
 
 ## Run it
 

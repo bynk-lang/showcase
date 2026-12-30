@@ -11,15 +11,18 @@ case "a key acts for the customer who made it" {
 	expect tide.askedBy == "acme"
 }
 
-case "a made-up, expired or revoked key is refused" {
+case "a made-up or expired key is refused" {
 	let forged <- api.GET("/tides/:harbour", "whitby") by Forged
 	let unknown <- api.GET("/tides/:harbour", "whitby") by Unknown
 	let expired <- api.GET("/tides/:harbour", "whitby") by Expired
-	let revoked <- api.GET("/tides/:harbour", "whitby") by Revoked
-	let none <- api.GET("/tides/:harbour", "whitby") by Nobody
 	expect forged is Rejected(Unauthorized)
 	expect unknown is Rejected(Unauthorized)
 	expect expired is Rejected(Unauthorized)
+}
+
+case "a revoked key is refused, and so is no key at all" {
+	let revoked <- api.GET("/tides/:harbour", "whitby") by Revoked
+	let none <- api.GET("/tides/:harbour", "whitby") by Nobody
 	expect revoked is Rejected(Unauthorized)
 	expect none is Rejected(Unauthorized)
 }
@@ -45,4 +48,15 @@ case "a customer can't see or end another customer's key" {
 		},
 		_ => expect false,
 	}
+}
+
+case "past the limit, a request is refused before its key is looked at" {
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let fifth <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let sixth <- api.GET("/tides/:harbour", "whitby") by Nobody
+	expect fifth is Rejected(Unauthorized)
+	expect sixth is Rejected(RateLimited(_))
 }

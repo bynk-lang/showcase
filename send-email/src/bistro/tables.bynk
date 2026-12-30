@@ -6,7 +6,7 @@ first, and an email that can't be sent doesn't undo it.
 ---
 context bistro.tables
 
-consumes bynk { Logger }
+consumes bynk { Logger, Random, Uuid }
 consumes bynk.cloudflare { Email, EmailError, EmailMessage, RateLimit }
 
 ---
@@ -16,39 +16,43 @@ mistake here can't send as anybody else.
 capability Mail = Email @allowedSenders(["tables@bistro.example"])
 
 ---
-Anyone can type anyone's address into a booking form. Without a limit, this
-route is a way to fill a stranger's inbox.
+Anyone can type anyone's address into a booking form. This limit is for each
+address typed in, so the form can't fill one stranger's inbox.
 ---
 capability PerGuest = RateLimit @limit(3) @period(60.seconds)
 
+---
+And this one is for each caller, so one of them can't write to a thousand
+strangers, once each. Both are needed, and neither stops somebody with many
+addresses to call from.
+---
+capability PerCaller = RateLimit @limit(4) @period(60.seconds)
+
 type Address = String where Matches("[^@\\s]+@[^@\\s]+") && MaxLength(254) @example("ann@example.com")
 
+---
+What the guest types. The day goes into the email's subject, so it has to be a
+date and not whatever somebody would like our restaurant to say.
+---
 type Booking = {
-	reference: String where Matches("[A-Z]{4}") @example("ABCD"),
 	name: String where NonEmpty && MaxLength(60),
 	email: Address,
-	day: String where NonEmpty,
+	day: String where Matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") @example("2027-05-01"),
 }
 
 --- What the guest is told: the table is theirs, and whether to expect an email.
 type Confirmation = {
-	reference: String,
+	reference: Uuid,
 	emailed: Bool,
 }
 
 agent Table {
-	key reference: String
+	key reference: Uuid
 
 	store booking: Cell[Option[Booking]] = None
 
-	on call book(wanted: Booking) -> Effect[Bool] {
-		match booking {
-			Some(_) => false,
-			None => {
-				booking := Some(wanted)
-				true
-			},
-		}
+	on call book(wanted: Booking) -> Effect[()] {
+		booking := Some(wanted)
 	}
 
 	on call read() -> Effect[Option[Booking]] {
@@ -57,12 +61,12 @@ agent Table {
 }
 
 --- The message, as a pure function, so a test can read it without sending it.
-fn confirming(b: Booking) -> EmailMessage {
+fn confirming(reference: Uuid, b: Booking) -> EmailMessage {
 	EmailMessage {
 		from: "tables@bistro.example",
 		to: [b.email],
 		subject: "Your table on \(b.day)",
-		text: Some("Hello \(b.name),\n\nYour table is booked. Your reference is \(b.reference)."),
+		text: Some("Hello \(b.name),\n\nYour table is booked. Your reference is \(reference)."),
 	}
 }
 
@@ -76,27 +80,25 @@ fn reason(e: EmailError) -> String {
 }
 
 service api from http {
+	@rateLimit(PerCaller, key: clientIp)
 	on POST("/bookings") (body: Booking)
 		-> Effect[HttpResult[Confirmation]]
 		by Visitor
-		given Mail, PerGuest, Logger
+		given Mail, PerGuest, Random, Logger
 	{
 		let allowed <- PerGuest.allow(body.email)
 		if !allowed {
 			TooManyRequests("too many bookings for this address, try again in a minute")
 		} else {
-			let booked <- Table(body.reference).book(body)
-			if !booked {
-				Conflict("that reference is taken")
-			} else {
-				let sent <- Mail.send(confirming(body))
-				match sent {
-					Ok(_) => Created(Confirmation { reference: body.reference, emailed: true }),
-					Err(e) => {
-						do Logger.warn("no email for \(body.reference): \(reason(e))")
-						Created(Confirmation { reference: body.reference, emailed: false })
-					},
-				}
+			let reference <- Random.uuid()
+			do Table(reference).book(body)
+			let sent <- Mail.send(confirming(reference, body))
+			match sent {
+				Ok(_) => Created(Confirmation { reference: reference, emailed: true }),
+				Err(e) => {
+					do Logger.warn("no email for \(reference): \(reason(e))")
+					Created(Confirmation { reference: reference, emailed: false })
+				},
 			}
 		}
 	}

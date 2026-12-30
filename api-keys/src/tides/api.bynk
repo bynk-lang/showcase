@@ -39,9 +39,10 @@ actor Program {
 
 ---
 Asked before a key is looked at. Anyone can invent something that looks like a
-key, and checking one costs a request to the key store.
+key, and checking one costs a request to the key store. Five in ten seconds is
+low, so that a test can reach it.
 ---
-capability PerAddress = RateLimit @limit(300) @period(60.seconds)
+capability PerAddress = RateLimit @limit(5) @period(10.seconds)
 
 service console from http {
 	--- Makes a key. This answer is the only time anybody sees it.

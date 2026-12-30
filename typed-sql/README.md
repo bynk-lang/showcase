@@ -31,14 +31,14 @@ at it without a database.
    with a name:
 
    ```bynk
-   fn matching(town: String, words: String, since: Day) -> Sql {
+   fn matching(town: Words, words: String, since: Day) -> Sql {
    	sql"""
-   		FROM events
-   		WHERE town = \(town)
-   			AND instr(lower(title), lower(\(words))) > 0
-   			AND starts_on >= \(since)
-   		ORDER BY starts_on, title
-   		"""
+   	FROM events
+   	WHERE town = \(town)
+   		AND instr(lower(title), lower(\(words))) > 0
+   		AND starts_on >= \(since)
+   	ORDER BY starts_on, title
+   	"""
    }
    ```
 
