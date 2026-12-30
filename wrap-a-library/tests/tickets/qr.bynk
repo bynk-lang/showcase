@@ -1,0 +1,24 @@
+---
+The adapter by itself. A suite on an adapter runs the real binding, so these
+cases call the library: they are what would catch an upgrade that changed it.
+---
+suite tickets.qr
+
+case "text becomes an SVG drawing" {
+	let r <- Qr.draw("https://tickets.example/T-000001")
+	match r {
+		Ok(svg) => expect svg.startsWith("<svg"),
+		Err(_) => expect false,
+	}
+}
+
+case "different text is a different drawing" {
+	let a <- Qr.draw("T-000001")
+	let b <- Qr.draw("T-000002")
+	expect a != b
+}
+
+case "text past the largest code is an error, not a fault" {
+	let r <- Qr.draw("x".repeat(3_000))
+	expect r is Err(QrError.TooLong)
+}

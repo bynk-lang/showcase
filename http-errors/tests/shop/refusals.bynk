@@ -1,0 +1,13 @@
+---
+The mapping by itself, in process. It's a plain function, so each domain error
+can be checked against its answer without a request.
+---
+suite shop.orders
+
+case "an item that isn't sold has nothing at its address" {
+	expect refusal(NotSold) is NotFound
+}
+
+case "a shortage says how many are left" {
+	expect refusal(OutOfStock(1)) is Conflict("only 1 left")
+}

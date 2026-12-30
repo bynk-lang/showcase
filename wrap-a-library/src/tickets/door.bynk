@@ -1,0 +1,22 @@
+--- Tickets for an event, each with a code to scan at the door.
+context tickets.door
+
+consumes tickets.qr { Qr, QrError }
+
+--- A ticket's number, printed under its code.
+type TicketId = String where Matches("T-[0-9]{6}")
+
+service api from http {
+	---
+	A ticket's code as an image. `Qr` is a capability like any other, so the
+	handler names it in `given` and a test can put a stub in its place. That
+	it's a wrapped library doesn't show.
+	---
+	on GET("/tickets/:id/code.svg") (id: TicketId) -> Effect[HttpResult[()]] by Visitor given Qr {
+		let drawn <- Qr.draw("https://tickets.example/\(id)")
+		match drawn {
+			Ok(svg) => Raw(Bytes.fromUtf8(svg), "image/svg+xml"),
+			Err(QrError.TooLong) => ServerError("the ticket's address doesn't fit in a QR code"),
+		}
+	}
+}

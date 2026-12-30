@@ -1,0 +1,95 @@
+---
+Reserving stock over HTTP, and what a client is told when that goes wrong.
+
+Two different things can refuse a request. The shop itself can, for a reason
+its own rules know about: that is an `OrderError`. Or the router can, before
+any handler runs, because the request isn't well formed.
+---
+context shop.orders
+
+--- A stock-keeping unit, such as `MUG-001`.
+type Sku = String where Matches("[A-Z]{3}-[0-9]{3}")
+
+--- How many of one item a customer may reserve at once.
+type Quantity = Int where InRange(1, 20)
+
+--- What a customer asks to reserve.
+type NewReservation = {
+	quantity: Quantity,
+}
+
+--- What a customer is told they have.
+type Reservation = {
+	sku: Sku,
+	quantity: Quantity,
+}
+
+--- Why the shop refused a reservation.
+type OrderError =
+	| NotSold
+	| OutOfStock(left: Int)
+
+---
+Turns a domain error into a status, in one place. Every handler that can fail
+this way calls it, so the same failure always gets the same answer. The
+`match` covers every variant, so adding one to `OrderError` stops the build
+here until someone decides its status.
+---
+fn refusal(e: OrderError) -> HttpResult[Reservation] {
+	match e {
+		NotSold => NotFound,
+		OutOfStock(left) => Conflict("only \(left) left"),
+	}
+}
+
+--- One item's stock. An item that was never stocked isn't sold here.
+agent Shelf {
+	key sku: Sku
+
+	store onHand: Cell[Option[Int]]
+
+	on call stock(quantity: Quantity) -> Effect[()] {
+		let _ <- onHand.update((n) => Some(n.getOrElse(0) + quantity))
+	}
+
+	on call reserve(quantity: Quantity) -> Effect[Result[Reservation, OrderError]] {
+		match onHand {
+			None => Err(NotSold),
+			Some(n) => {
+				if n < quantity {
+					Err(OutOfStock(n))
+				} else {
+					onHand := Some(n - quantity)
+					Ok(Reservation { sku: self.sku, quantity: quantity })
+				}
+			},
+		}
+	}
+}
+
+---
+The shop's own API. `format: problem` sends every error that has a body in the
+RFC 9457 shape, `application/problem+json`, which many HTTP clients already
+understand. It covers the handlers' errors and the router's refusals alike.
+---
+service api from http {
+	errors {
+		format: problem,
+	}
+
+	--- Restocks a shelf. A real shop would guard this with an actor.
+	on PUT("/stock/:sku") (sku: Sku, body: Quantity) -> Effect[HttpResult[()]] by Visitor {
+		let _ <- Shelf(sku).stock(body)
+		NoContent
+	}
+
+	on POST("/stock/:sku/reservations") (sku: Sku, body: NewReservation)
+		-> Effect[HttpResult[Reservation]]
+		by Visitor
+	{
+		let Ok(reservation) <- Shelf(sku).reserve(body.quantity) else match {
+			Err(e) => refusal(e),
+		}
+		Created(reservation)
+	}
+}

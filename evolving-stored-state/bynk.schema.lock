@@ -1,0 +1,90 @@
+version = 2
+
+[events]
+
+[agents."cards.loyalty.Card"]
+version = 3
+floor = 1
+
+[[agents."cards.loyalty.Card".shapes]]
+version = 1
+additive = false
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "owner"
+kind = "Cell"
+type = "String"
+refinement = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "owner"
+type = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "promoCode"
+kind = "Cell"
+type = "String"
+refinement = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "promoCode"
+type = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "spentPounds"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "spentPounds"
+type = "Int"
+
+[[agents."cards.loyalty.Card".shapes]]
+version = 2
+additive = false
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "owner"
+kind = "Cell"
+type = "String"
+refinement = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "owner"
+type = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "spentPence"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "spentPence"
+type = "Int"
+
+[[agents."cards.loyalty.Card".shapes]]
+version = 3
+additive = true
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "holder"
+kind = "Cell"
+type = "String"
+refinement = "String"
+renamed_from = ["owner"]
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "holder"
+type = "String"
+
+[[agents."cards.loyalty.Card".shapes.fields]]
+name = "spentPence"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."cards.loyalty.Card".shapes.fields.paths]]
+path = "spentPence"
+type = "Int"

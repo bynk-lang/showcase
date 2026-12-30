@@ -1,0 +1,44 @@
+---
+Each kind of refusal, over the wire. `Wire(…)` sends raw text that a typed
+argument couldn't hold, so the router has something to refuse.
+---
+suite shop.orders as system
+
+case "enough stock is a reservation" {
+	let _ <- api.PUT("/stock/:sku", "MUG-001", 5) by Visitor
+	let r <- api.POST(
+		"/stock/:sku/reservations",
+		"MUG-001",
+		NewReservation { quantity: 2 }
+	) by Visitor
+	expect r is Created(_)
+}
+
+case "an item the shop doesn't sell is not found" {
+	let r <- api.POST(
+		"/stock/:sku/reservations",
+		"HAT-001",
+		NewReservation { quantity: 1 }
+	) by Visitor
+	expect r is NotFound
+}
+
+case "too little stock is a conflict" {
+	let _ <- api.PUT("/stock/:sku", "MUG-001", 1) by Visitor
+	let r <- api.POST(
+		"/stock/:sku/reservations",
+		"MUG-001",
+		NewReservation { quantity: 2 }
+	) by Visitor
+	expect r is Conflict(_)
+}
+
+case "a quantity over the limit never reaches the handler" {
+	let r <- api.POST("/stock/:sku/reservations", "MUG-001", Wire("{\"quantity\": 500}")) by Visitor
+	expect r is Rejected(RefinementViolation(_))
+}
+
+case "a body that isn't JSON is refused as malformed" {
+	let r <- api.POST("/stock/:sku/reservations", "MUG-001", Wire("two please")) by Visitor
+	expect r is Rejected(MalformedJson(_))
+}

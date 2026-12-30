@@ -1,0 +1,58 @@
+---
+Each case starts from a card that an earlier release stored. `seed … at N`
+writes the record in the shape `bynk.schema.lock` holds for version N, and the
+first call loads it the way a deployed agent would.
+---
+suite cards.loyalty
+
+case "a version 1 card keeps its owner, and its pounds become pence" {
+	seed Card("c-1") at 1 {
+		owner: "ada",
+		spentPounds: 25,
+		promoCode: "SPRING",
+	}
+	let holder <- Card("c-1").holder()
+	let spent <- Card("c-1").spent()
+	expect holder == "ada"
+	expect spent == 2500
+}
+
+case "a version 2 card needs only the rename" {
+	seed Card("c-1") at 2 {
+		owner: "ada",
+		spentPence: 2599,
+	}
+	let holder <- Card("c-1").holder()
+	let spent <- Card("c-1").spent()
+	expect holder == "ada"
+	expect spent == 2599
+}
+
+case "a migrated card goes on counting in pence" {
+	// The first write stores the card in the new shape, so the pounds are
+	// converted once and not again.
+	seed Card("c-1") at 1 {
+		owner: "ada",
+		spentPounds: 25,
+		promoCode: "",
+	}
+	let _ <- Card("c-1").spend(150)
+	let _ <- Card("c-1").spend(50)
+	let spent <- Card("c-1").spent()
+	expect spent == 2700
+}
+
+case "a new card needs no migration" {
+	let _ <- Card("c-9").open("grace")
+	let _ <- Card("c-9").spend(499)
+	let holder <- Card("c-9").holder()
+	let spent <- Card("c-9").spent()
+	expect holder == "grace"
+	expect spent == 499
+}
+
+case "a card from a newer release is refused, not misread" {
+	// What a rollback meets: the stored record is newer than this code.
+	seed Card("c-1") raw "{\"__v\":99,\"holder\":\"ada\"}"
+	expect Card("c-1").holder() faults
+}
