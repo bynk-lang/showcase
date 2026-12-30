@@ -51,6 +51,10 @@ name it.
    expect r.retried == [1]
    ```
 
+3. [`tests/meters/billing.bynk`](tests/meters/billing.bynk) runs the real provider
+   against a stubbed network, and checks that a missing token sends nothing and
+   loses nothing.
+
 ## Run it
 
 ```sh

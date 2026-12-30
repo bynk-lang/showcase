@@ -75,7 +75,7 @@ agent Order {
 }
 
 service api from http {
-	--- The kitchen moves an order on.
+	--- The kitchen moves an order on. A real one would sign in first.
 	on POST("/orders/:id/stage") (id: OrderId, body: Stage) -> Effect[HttpResult[Int]] by Visitor {
 		let number <- Order(id).advance(body)
 		Ok(number)

@@ -34,28 +34,23 @@ capability Billing {
 
 provides Billing = HttpBilling given Fetch, Secrets {
 	fn submit(readings: List[Reading]) -> Effect[Result[List[String], Unreachable]] {
-		let base <- Secrets.get("BILLING_URL")
-		match base {
-			None => Err(Unreachable),
-			Some(url) => {
-				let answer <- Fetch.send(Request {
-					method: Post,
-					url: "\(url.reveal())/readings",
-					contentType: Some("application/json"),
-					authorization: None,
-					headers: Map.empty(),
-					body: Some(Json.encode(readings)),
-				})
-				match answer {
+		let Some(url) <- Secrets.get("BILLING_URL") else { Err(Unreachable) }
+		let Some(token) <- Secrets.get("BILLING_TOKEN") else { Err(Unreachable) }
+		let answer <- Fetch.send(Request {
+			method: Post,
+			url: "\(url.reveal())/readings",
+			contentType: Some("application/json"),
+			authorization: Some(token.bearer()),
+			body: Some(Json.encode(readings)),
+		})
+		match answer {
+			Err(_) => Err(Unreachable),
+			Ok(r) => if r.status != 200 {
+				Err(Unreachable)
+			} else {
+				match Json.decode[Busy](r.body) {
 					Err(_) => Err(Unreachable),
-					Ok(r) => if r.status != 200 {
-						Err(Unreachable)
-					} else {
-						match Json.decode[Busy](r.body) {
-							Err(_) => Err(Unreachable),
-							Ok(found) => Ok(found.busy),
-						}
-					},
+					Ok(found) => Ok(found.busy),
 				}
 			},
 		}
@@ -64,8 +59,8 @@ provides Billing = HttpBilling given Fetch, Secrets {
 
 service billing from queue("meter-readings") {
 	// Up to fifty readings a call, or however many have arrived in ten seconds.
-	// A reading that has failed five times goes to a queue of its own, for a
-	// person to look at.
+	// A reading that still fails after five retries goes to a queue of its own,
+	// for a person to look at.
 	delivery {
 		batchSize: 50,
 		batchWait: 10.seconds,
@@ -87,15 +82,19 @@ service billing from queue("meter-readings") {
 		// A reading below zero can never be right, so retrying it is no use.
 		// It isn't sent, and it isn't named below, so it's acknowledged.
 		let good = items.filter((i) => i.message.wattHours >= 0)
-		let answer <- Billing.submit(good.map((i) => i.message))
-		match answer {
-			Ok(busy) => BatchResult {
-				retry: good.filter((i) => busy.contains(i.message.id)).map((i) => i.handle),
-			},
-			Err(_) => {
-				do Logger.warn("billing gave no answer for \(good.length()) readings")
-				BatchResult { retry: good.map((i) => i.handle) }
-			},
+		if good.isEmpty() {
+			BatchResult {}
+		} else {
+			let answer <- Billing.submit(good.map((i) => i.message))
+			match answer {
+				Ok(busy) => BatchResult {
+					retry: good.filter((i) => busy.contains(i.message.id)).map((i) => i.handle),
+				},
+				Err(_) => {
+					do Logger.warn("billing gave no answer for \(good.length()) readings")
+					BatchResult { retry: good.map((i) => i.handle) }
+				},
+			}
 		}
 	}
 }

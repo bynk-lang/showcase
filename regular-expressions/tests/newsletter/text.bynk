@@ -1,0 +1,22 @@
+suite newsletter.text
+
+case "links are found in running text, without the punctuation around them" {
+	let text = "See https://example.com/a?b=1, or (http://example.org)."
+	expect linksIn(text) == ["https://example.com/a?b=1", "http://example.org"]
+	expect linksIn("No links here.") == []
+}
+
+case "a heading is read by its parts" {
+	expect heading("Issue 12: Spring bulbs") == Some(Heading { issue: 12, title: "Spring bulbs" })
+	expect heading("ISSUE 3:Soil") == Some(Heading { issue: 3, title: "Soil" })
+	expect heading("Spring bulbs") == None
+}
+
+case "tags can be separated by commas or semicolons" {
+	expect tags(" spring ,bulbs;  soil;") == ["spring", "bulbs", "soil"]
+	expect tags("spring, 2027!, x9") == ["spring"]
+}
+
+case "a preview is one line" {
+	expect preview("Hello,\n\n  gardeners") == "Hello, gardeners"
+}

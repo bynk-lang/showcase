@@ -14,7 +14,8 @@ to read next in [the book](https://bynk-lang.org/book/).
 | Project | Shows | Book |
 |---|---|---|
 | [`refined-types`](refined-types/) | refined types, literal admission, validating at the boundary | [Define and validate](https://bynk-lang.org/book/guides/type-system/define-and-validate/) |
-| [`text-and-urls`](text-and-urls/) | regular expressions checked at compile time, and `bynk.url` to take a link apart and put it back together | [Regular expressions](https://bynk-lang.org/reference/types/#regular-expressions) |
+| [`regular-expressions`](regular-expressions/) | finding, naming, splitting and replacing with the `String` regex methods, whose patterns are checked at compile time | [Regular expressions](https://bynk-lang.org/reference/types/#regular-expressions) |
+| [`urls`](urls/) | `bynk.url` takes a link apart and puts it back together, with percent-encoding where it's needed | [`bynk.url`](https://bynk-lang.org/reference/stdlib/bynk-url/) |
 | [`results-and-optionals`](results-and-optionals/) | `Result`, optionals, and propagating failure | [Result and optionals](https://bynk-lang.org/book/guides/type-system/result-and-optionals/) |
 | [`pattern-matching`](pattern-matching/) | `match` on records, lists and ranges; narrowing with `is` | [Match](https://bynk-lang.org/book/guides/type-system/match/) |
 | [`generics`](generics/) | generic types and functions, `Eq`/`Ord` bounds, ordering your own types | [Generics](https://bynk-lang.org/book/reference/generics/) |
