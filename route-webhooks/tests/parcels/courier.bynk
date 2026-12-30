@@ -1,0 +1,59 @@
+---
+Messages over the wire, signed by the test driver as the courier would sign
+them. Each case says which envelope a message comes in.
+---
+suite parcels.courier as system
+
+fn envelope(event: String, message: MessageId) -> CourierEnvelope {
+	CourierEnvelope {
+		event: event,
+		message: message,
+	}
+}
+
+case "each kind of message reaches its own handler" {
+	let a <- hooks.POST("/courier", Delivered {
+		parcel: "p-1",
+		signedBy: "Ann",
+	}) by DeliveredEvent(envelope("parcel.delivered", "m-1"))
+	let b <- hooks.POST("/courier", Delayed {
+		parcel: "p-2",
+		days: 2,
+	}) by DelayedEvent(envelope("parcel.delayed", "m-2"))
+	expect a is Ok("noted")
+	expect b is Ok("noted")
+	let arrived <- api.GET("/parcels/:id", "p-1") by Visitor
+	let late <- api.GET("/parcels/:id", "p-2") by Visitor
+	expect arrived is Ok(ParcelStatus { status: "signed for by Ann", .. })
+	expect late is Ok(ParcelStatus { daysLate: 2, .. })
+}
+
+case "a delay sent twice is added once" {
+	let delay = Delayed {
+		parcel: "p-1",
+		days: 2,
+	}
+	let _ <- hooks.POST("/courier", delay) by DelayedEvent(envelope("parcel.delayed", "m-1"))
+	let again <- hooks.POST("/courier", delay) by DelayedEvent(envelope("parcel.delayed", "m-1"))
+	expect again is Ok("noted")
+	let late <- api.GET("/parcels/:id", "p-1") by Visitor
+	expect late is Ok(ParcelStatus { daysLate: 2, .. })
+}
+
+case "a kind we've never heard of is thanked and ignored" {
+	let r <- hooks.POST("/courier") by Courier(envelope("parcel.weighed", "m-1"))
+	expect r is Ok("ignored parcel.weighed")
+}
+
+case "a body that doesn't fit its kind is refused" {
+	let r <- hooks.POST(
+		"/courier",
+		Wire("{\"parcel\": \"p-1\", \"days\": 0}")
+	) by DelayedEvent(envelope("parcel.delayed", "m-1"))
+	expect r is Rejected(_)
+}
+
+case "nobody else can send one" {
+	let r <- hooks.POST("/courier") by Forged
+	expect r is Rejected(Unauthorized)
+}

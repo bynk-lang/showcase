@@ -1,0 +1,44 @@
+suite club.courts
+
+--- The step on its own. A case can call the function without a route.
+case "the founder is on the committee and nobody else is" {
+	let _ <- api.POST("/clubs/:club", "riverside") by Member("ada")
+	let ada <- committeeOnly("riverside", "ada")
+	let bob <- committeeOnly("riverside", "bob")
+	expect ada == Ok(())
+	expect bob == Err(NotOnCommittee)
+}
+
+case "a committee of one club is nobody in another" {
+	let _ <- api.POST("/clubs/:club", "riverside") by Member("ada")
+	let r <- committeeOnly("hillside", "ada")
+	expect r == Err(NotOnCommittee)
+}
+
+case "every route asks before it changes anything" {
+	let _ <- api.POST("/clubs/:club", "riverside") by Member("ada")
+	let notice <- api.PUT("/clubs/:club/notice", "riverside", "Free tennis!") by Member("bob")
+	let close <- api.POST("/clubs/:club/close", "riverside") by Member("bob")
+	expect notice is Forbidden
+	expect close is Forbidden
+	let text <- Club("riverside").notice()
+	let closed <- Club("riverside").isClosed()
+	expect text == ""
+	expect !closed
+}
+
+case "the committee can do both" {
+	let _ <- api.POST("/clubs/:club", "riverside") by Member("ada")
+	let notice <- api.PUT("/clubs/:club/notice", "riverside", "Nets are down") by Member("ada")
+	let close <- api.POST("/clubs/:club/close", "riverside") by Member("ada")
+	expect notice is NoContent
+	expect close is NoContent
+	let closed <- Club("riverside").isClosed()
+	expect closed
+}
+
+case "a club can't be founded twice" {
+	let _ <- api.POST("/clubs/:club", "riverside") by Member("ada")
+	let r <- api.POST("/clubs/:club", "riverside") by Member("bob")
+	expect r is Conflict(_)
+}

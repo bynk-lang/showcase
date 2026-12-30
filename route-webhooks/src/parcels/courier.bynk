@@ -1,0 +1,115 @@
+---
+A courier tells us what happens to our parcels. Every message comes to one
+address, a header says which kind it is, and each kind has a body of its own.
+
+Each kind gets its own handler here. None of them has to look at a header or
+work out what the body is.
+---
+context parcels.courier
+
+consumes bynk { Clock }
+
+--- The courier's own number for one message. A message sent again repeats it.
+type MessageId = String where NonEmpty && MaxLength(100)
+
+type ParcelId = String where NonEmpty
+
+--- The body of `parcel.delivered`.
+type Delivered = {
+	parcel: ParcelId,
+	signedBy: String,
+}
+
+--- The body of `parcel.delayed`.
+type Delayed = {
+	parcel: ParcelId,
+	days: Int where Positive,
+}
+
+---
+The courier signs every message. `envelope` names the headers we read, and
+gives each one a type.
+---
+actor Courier {
+	auth = Signature(secret = "COURIER_SECRET", header = "X-Courier-Signature")
+	envelope event: String = Header("X-Courier-Event")
+	envelope message: MessageId = Header("X-Courier-Message")
+}
+
+--- The courier, when a parcel has arrived.
+actor DeliveredEvent = Courier where event == "parcel.delivered"
+
+--- The courier, when a parcel is late.
+actor DelayedEvent = Courier where event == "parcel.delayed"
+
+type ParcelStatus = {
+	status: String,
+	daysLate: Int,
+}
+
+--- What we know about one parcel.
+agent Parcel {
+	key id: ParcelId
+
+	store status: Cell[String] = "on its way"
+	store daysLate: Cell[Int] = 0
+	--- The delays already added. The courier gives up on a message after a day.
+	store added: Cache[MessageId, ()] @ttl(7.days)
+
+	on call delivered(signedBy: String) -> Effect[()] {
+		status := "signed for by \(signedBy)"
+	}
+
+	---
+	Adds a delay once, however often the message comes. The check and the sum
+	are one handler, so they're saved together or not at all.
+	---
+	on call delayed(message: MessageId, days: Int) -> Effect[()] given Clock {
+		let seen <- added.get(message)
+		match seen {
+			Some(_) => (),
+			None => {
+				do added.put(message, ())
+				let _ <- daysLate.update((n) => n + days)
+			},
+		}
+	}
+
+	on call read() -> Effect[ParcelStatus] {
+		ParcelStatus {
+			status: status,
+			daysLate: daysLate,
+		}
+	}
+}
+
+service hooks from http {
+	--- Saying "delivered" twice changes nothing, so a repeat needs no care.
+	on POST("/courier") (body: Delivered) -> Effect[HttpResult[String]] by DeliveredEvent {
+		let _ <- Parcel(body.parcel).delivered(body.signedBy)
+		Ok("noted")
+	}
+
+	--- Adding the days twice would be wrong, so the message's own number goes along.
+	on POST("/courier") (body: Delayed) -> Effect[HttpResult[String]] by e: DelayedEvent {
+		let _ <- Parcel(body.parcel).delayed(e.message, body.days)
+		Ok("noted")
+	}
+
+	---
+	Everything else. The compiler asks for this one, because the courier will
+	add an event one day. An error would make them send it again and again, so we
+	say thank you and leave the body alone.
+	---
+	on POST("/courier") () -> Effect[HttpResult[String]] by e: Courier {
+		Ok("ignored \(e.event)")
+	}
+}
+
+service api from http {
+	--- What the customer's page shows.
+	on GET("/parcels/:id") (id: ParcelId) -> Effect[HttpResult[ParcelStatus]] by Visitor {
+		let parcel <- Parcel(id).read()
+		Ok(parcel)
+	}
+}

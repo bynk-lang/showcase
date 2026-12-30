@@ -1,0 +1,56 @@
+---
+Two ways to test a statement: read what would be sent, with no database, and
+run it against one.
+---
+suite town.whatson
+
+consumes bynk.cloudflare { SqlValue }
+
+fn event(id: Words, title: Words, day: Day) -> Event {
+	Event {
+		id: id,
+		town: "whitby",
+		title: title,
+		starts_on: day,
+		pence: 500,
+	}
+}
+
+case "what somebody types is a parameter, not part of the statement" {
+	let q = matching("whitby", "x'; DROP TABLE events; --", "2027-01-01").asD1()
+	expect q.params == [Text("whitby"), Text("x'; DROP TABLE events; --"), Text("2027-01-01")]
+	expect !q.sql.contains("DROP")
+}
+
+case "a search finds the words in any case, in date order" {
+	let _ <- api.POST("/events", event("e1", "Folk night", "2027-05-01")) by Visitor
+	let _ <- api.POST("/events", event("e2", "Jazz", "2027-04-01")) by Visitor
+	let _ <- api.POST("/events", event("e3", "The folk museum", "2027-04-01")) by Visitor
+	let _ <- api.POST("/events", event("e4", "Folk picnic", "2026-04-01")) by Visitor
+	let r <- api.GET("/towns/:town/events", "whitby", Search {
+		words: "folk",
+		since: "2027-01-01",
+	}) by Visitor
+	expect r is Ok(events)
+	expect events.map((e) => e.id) == ["e3", "e1"]
+}
+
+case "a search for SQL finds nothing and breaks nothing" {
+	let _ <- api.POST("/events", event("e1", "Folk night", "2027-05-01")) by Visitor
+	let odd <- api.GET("/towns/:town/events", "whitby", Search {
+		words: "' OR '1'='1",
+		since: "2027-01-01",
+	}) by Visitor
+	expect odd is Ok([])
+	let still <- api.GET("/towns/:town/events", "whitby", Search {
+		words: "",
+		since: "2027-01-01",
+	}) by Visitor
+	expect still is Ok([_])
+}
+
+case "an id is used once" {
+	let _ <- api.POST("/events", event("e1", "Folk night", "2027-05-01")) by Visitor
+	let r <- api.POST("/events", event("e1", "Jazz", "2027-05-02")) by Visitor
+	expect r is Conflict(_)
+}

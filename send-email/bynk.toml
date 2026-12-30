@@ -1,0 +1,7 @@
+[project]
+name = "send-email"
+version = "0.1.0"
+
+# Sending email, and the rate limit in front of it, are still experimental.
+[unstable]
+allow = ["bynk.cloudflare.Email", "bynk.cloudflare.RateLimit"]

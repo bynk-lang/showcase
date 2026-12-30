@@ -1,0 +1,98 @@
+---
+A tennis club. Several things may be done only by its committee, and each of
+them starts with the same question: is this person on the committee?
+
+The answer lives in an agent. The question is asked in one function, which
+says in its `given` that it asks the agent.
+---
+context club.courts
+
+--- A member, by the subject of their token.
+type MemberId = String where NonEmpty
+
+--- A club, by its short name.
+type ClubId = String where Matches("[a-z-]{2,30}")
+
+type Notice = String where NonEmpty && MaxLength(200)
+
+actor Member { auth = Bearer(secret = "MEMBER_JWT_SECRET"), identity = MemberId }
+
+agent Club {
+	key id: ClubId
+
+	store committee: Set[MemberId]
+	store notice: Cell[String] = ""
+	store closed: Cell[Bool] = false
+
+	on call found(founder: MemberId) -> Effect[Bool] {
+		let anyone <- committee.size()
+		if anyone > 0 {
+			false
+		} else {
+			do committee.add(founder)
+			true
+		}
+	}
+
+	on call isOnCommittee(member: MemberId) -> Effect[Bool] {
+		committee.contains(member)
+	}
+
+	on call setNotice(text: String) -> Effect[()] {
+		notice := text
+	}
+
+	on call close() -> Effect[()] {
+		closed := true
+	}
+
+	on call notice() -> Effect[String] {
+		notice
+	}
+
+	on call isClosed() -> Effect[Bool] {
+		closed
+	}
+}
+
+--- Why somebody was turned away.
+type Refusal = enum { NotOnCommittee }
+
+---
+The step every committee route starts with.
+
+`given Club` is the point. The signature says that this function talks to the
+agent, so a reader knows without opening the body, and a function that calls
+this one has to say so too.
+---
+fn committeeOnly(club: ClubId, member: MemberId) -> Effect[Result[(), Refusal]] given Club {
+	let allowed <- Club(club).isOnCommittee(member)
+	if allowed { Ok(()) } else { Err(NotOnCommittee) }
+}
+
+service api from http {
+	--- The first person to arrive founds the club, and is its committee.
+	on POST("/clubs/:club") (club: ClubId) -> Effect[HttpResult[()]] by m: Member {
+		let founded <- Club(club).found(m.identity)
+		if founded { NoContent } else { Conflict("that club already exists") }
+	}
+
+	---
+	A handler doesn't name the agents it calls, so there is no `given` here. It
+	may call any agent of its own context, and any function that does.
+	---
+	on PUT("/clubs/:club/notice") (club: ClubId, body: Notice)
+		-> Effect[HttpResult[()]]
+		by m: Member
+	{
+		let Ok(_) <- committeeOnly(club, m.identity) else { Forbidden }
+		let _ <- Club(club).setNotice(body)
+		NoContent
+	}
+
+	on POST("/clubs/:club/close") (club: ClubId) -> Effect[HttpResult[()]] by m: Member {
+		let Ok(_) <- committeeOnly(club, m.identity) else { Forbidden }
+		let _ <- Club(club).close()
+		NoContent
+	}
+}

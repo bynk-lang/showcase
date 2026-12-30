@@ -1,0 +1,7 @@
+[project]
+name = "typed-sql"
+version = "0.1.0"
+
+# `sql` literals are still experimental.
+[unstable]
+allow = ["bynk.sql.typed"]

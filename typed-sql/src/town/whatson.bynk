@@ -1,0 +1,94 @@
+---
+What's on in town, searched by people typing whatever they like.
+
+A `sql` literal looks like string interpolation and isn't. Each `\(…)` in it
+becomes a bound parameter, so what somebody types reaches the database as a
+value and never as part of the statement.
+---
+context town.whatson
+
+consumes bynk { Logger }
+consumes bynk.cloudflare { D1, Sql, SqlError }
+
+--- The database. Its migrations are in `migrations/town-whatson-listings`.
+capability Listings = D1
+
+type Day = String where Matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+--- A piece of text that has to say something.
+type Words = String where NonEmpty
+
+--- One row of the table, with fields named like its columns.
+type Event = {
+	id: Words,
+	town: Words,
+	title: Words,
+	starts_on: Day,
+	pence: Int where NonNegative,
+}
+
+---
+The statement that adds an event.
+
+A statement in a function has a name, and a signature that says what goes into
+it. The parameters are where they're used, so there is no list to keep in step
+with `?1`, `?2` and `?3`.
+---
+fn adding(e: Event) -> Sql {
+	sql"""
+	INSERT INTO events (id, town, title, starts_on, pence)
+	VALUES (\(e.id), \(e.town), \(e.title), \(e.starts_on), \(e.pence))
+	"""
+}
+
+---
+Events in `town` with `words` in the title, on or after `since`. A typed read
+writes the `SELECT` itself, so this starts at `FROM`.
+---
+fn matching(town: String, words: String, since: Day) -> Sql {
+	sql"""
+	FROM events
+	WHERE town = \(town)
+		AND instr(lower(title), lower(\(words))) > 0
+		AND starts_on >= \(since)
+	ORDER BY starts_on, title
+	"""
+}
+
+type Search = {
+	words: String,
+	since: Day,
+}
+
+service api from http {
+	on POST("/events") (body: Event)
+		-> Effect[HttpResult[Event]]
+		by Visitor
+		given Listings, Logger
+	{
+		let added <- Listings.run(adding(body))
+		match added {
+			Ok(_) => Created(body),
+			Err(Constraint(_)) => Conflict("there is already an event with that id"),
+			Err(_) => {
+				do Logger.error("could not add event \(body.id)")
+				ServerError("the listings are unavailable")
+			},
+		}
+	}
+
+	on GET("/towns/:town/events") (town: String, query: Search)
+		-> Effect[HttpResult[List[Event]]]
+		by Visitor
+		given Listings, Logger
+	{
+		let found <- Listings.select[Event](matching(town, query.words, query.since))
+		match found {
+			Ok(events) => Ok(events),
+			Err(_) => {
+				do Logger.error("could not search \(town)")
+				ServerError("the listings are unavailable")
+			},
+		}
+	}
+}

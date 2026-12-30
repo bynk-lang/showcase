@@ -1,0 +1,103 @@
+---
+A restaurant takes a booking and sends an email to confirm it.
+
+The booking is the promise and the email is a courtesy. So the booking is saved
+first, and an email that can't be sent doesn't undo it.
+---
+context bistro.tables
+
+consumes bynk { Logger }
+consumes bynk.cloudflare { Email, EmailError, EmailMessage, RateLimit }
+
+---
+Where our email comes from. `@allowedSenders` is checked by Cloudflare, so a
+mistake here can't send as anybody else.
+---
+capability Mail = Email @allowedSenders(["tables@bistro.example"])
+
+---
+Anyone can type anyone's address into a booking form. Without a limit, this
+route is a way to fill a stranger's inbox.
+---
+capability PerGuest = RateLimit @limit(3) @period(60.seconds)
+
+type Address = String where Matches("[^@\\s]+@[^@\\s]+") && MaxLength(254) @example("ann@example.com")
+
+type Booking = {
+	reference: String where Matches("[A-Z]{4}") @example("ABCD"),
+	name: String where NonEmpty && MaxLength(60),
+	email: Address,
+	day: String where NonEmpty,
+}
+
+--- What the guest is told: the table is theirs, and whether to expect an email.
+type Confirmation = {
+	reference: String,
+	emailed: Bool,
+}
+
+agent Table {
+	key reference: String
+
+	store booking: Cell[Option[Booking]] = None
+
+	on call book(wanted: Booking) -> Effect[Bool] {
+		match booking {
+			Some(_) => false,
+			None => {
+				booking := Some(wanted)
+				true
+			},
+		}
+	}
+
+	on call read() -> Effect[Option[Booking]] {
+		booking
+	}
+}
+
+--- The message, as a pure function, so a test can read it without sending it.
+fn confirming(b: Booking) -> EmailMessage {
+	EmailMessage {
+		from: "tables@bistro.example",
+		to: [b.email],
+		subject: "Your table on \(b.day)",
+		text: Some("Hello \(b.name),\n\nYour table is booked. Your reference is \(b.reference)."),
+	}
+}
+
+--- Why an email didn't go, for our own log.
+fn reason(e: EmailError) -> String {
+	match e {
+		RateLimited => "too many at once",
+		DailyLimit => "the day's limit is reached",
+		_ => "refused",
+	}
+}
+
+service api from http {
+	on POST("/bookings") (body: Booking)
+		-> Effect[HttpResult[Confirmation]]
+		by Visitor
+		given Mail, PerGuest, Logger
+	{
+		let allowed <- PerGuest.allow(body.email)
+		if !allowed {
+			TooManyRequests("too many bookings for this address, try again in a minute")
+		} else {
+			let booked <- Table(body.reference).book(body)
+			if !booked {
+				Conflict("that reference is taken")
+			} else {
+				let sent <- Mail.send(confirming(body))
+				match sent {
+					Ok(_) => Created(Confirmation { reference: body.reference, emailed: true }),
+					Err(e) => {
+						do Logger.warn("no email for \(body.reference): \(reason(e))")
+						Created(Confirmation { reference: body.reference, emailed: false })
+					},
+				}
+			}
+		}
+	}
+}

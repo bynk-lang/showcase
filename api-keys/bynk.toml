@@ -1,0 +1,7 @@
+[project]
+name = "api-keys"
+version = "0.1.0"
+
+# The `ApiKey` scheme and the rate limit in front of it are still experimental.
+[unstable]
+allow = ["bynk.actor.ApiKey", "bynk.cloudflare.RateLimit"]
