@@ -1,0 +1,52 @@
+---
+A listener that asks for a version. A case chooses the version an event was
+emitted with by passing its envelope.
+---
+suite shop.channels
+
+consumes bynk { EventEnvelope }
+consumes shop.orders { OrderPlaced, Region, Channel }
+
+fn phoneOrder(id: String) -> OrderPlaced {
+	OrderPlaced {
+		orderId: id,
+		customer: "ada",
+		region: Region.Domestic,
+		totalPence: 2500,
+		channel: Channel.Phone,
+	}
+}
+
+fn emittedAs(version: Int) -> EventEnvelope {
+	EventEnvelope {
+		eventId: "evt-1",
+		publisherId: "shop.orders",
+		emittedAt: Instant.fromEpochMillis(0),
+		schemaVersion: version,
+	}
+}
+
+case "an order is counted under its channel" {
+	let _ <- CountChannel.event(phoneOrder("o-1"))
+	let _ <- CountChannel.event(phoneOrder("o-1"))
+	let phone <- ChannelCount("Phone").count()
+	let web <- ChannelCount("Web").count()
+	expect phone == 1
+	expect web == 0
+}
+
+case "an order from before channels isn't counted as a web order" {
+	// It has no channel of its own, so it reads as the default.
+	let old = OrderPlaced {
+		orderId: "o-1",
+		customer: "ada",
+		region: Region.Domestic,
+		totalPence: 2500,
+	}
+	let _ <- CountChannel.event(old, emittedAs(1))
+	let before <- ChannelCount("Web").count()
+	let _ <- CountChannel.event(old, emittedAs(2))
+	let after <- ChannelCount("Web").count()
+	expect before == 0
+	expect after == 1
+}

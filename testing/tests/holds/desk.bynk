@@ -32,6 +32,23 @@ case "a new hold is stamped with the clock's time, which is the epoch" {
 	}
 }
 
+---
+Checks every field at once. The expected hold is in `snapshots/`, written by
+`bynk test --update-snapshots` and reviewed like any other change.
+---
+case "a new hold looks like this" {
+	let r <- api.POST("/holds", HoldRequest {
+		id: Val[HoldId]("H-0042"),
+		seats: Val[Seats](2),
+	}) by Visitor
+	match r {
+		Created(hold) => {
+			expect hold matches snapshot "new hold"
+		},
+		_ => expect false,
+	}
+}
+
 case "a placed hold can be read back from the in-memory Kv" {
 	let _ <- api.POST("/holds", anyRequest()) by Visitor
 	let r <- api.GET("/holds/:id", "H-0042") by Visitor

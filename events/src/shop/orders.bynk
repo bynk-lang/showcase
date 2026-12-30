@@ -9,20 +9,28 @@ this file.
 context shop.orders
 
 consumes bynk { Events }
-exports transparent { OrderPlaced, Region }
+exports transparent { OrderPlaced, Region, Channel }
 
 --- Where an order ships. The loyalty scheme only runs at home.
 type Region = enum { Domestic, International }
 
+--- Where the customer was when they ordered.
+type Channel = enum { Web, App, Phone }
+
 ---
 A fact: an order was placed. An event is a plain record shape, declared in the
 one context allowed to emit it.
+
+`channel` was added later. Its default is what an event that was already on its
+way reads as. `@schema(2)` says that this is the second shape, and the compiler
+checks it against `bynk.schema.lock`.
 ---
-event OrderPlaced = {
+event OrderPlaced @schema(2) = {
 	orderId: String,
 	customer: String,
 	region: Region,
 	totalPence: Int,
+	channel: Channel = Channel.Web,
 }
 
 service checkout {
@@ -30,7 +38,7 @@ service checkout {
 	Place an order and announce it. A refused order returns `Err` before the
 	emit, so nobody hears about an order that never happened.
 	---
-	on call(orderId: String, customer: String, region: Region, totalPence: Int)
+	on call(orderId: String, customer: String, region: Region, totalPence: Int, channel: Channel)
 		-> Effect[Result[(), String]]
 		by Caller
 		given Events
@@ -43,6 +51,7 @@ service checkout {
 				customer: customer,
 				region: region,
 				totalPence: totalPence,
+				channel: channel,
 			})
 			Ok(())
 		}

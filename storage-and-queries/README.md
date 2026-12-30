@@ -4,7 +4,7 @@ A shop's stockroom, kept in one agent. It shows the storage kinds an agent has
 beyond a single `Cell`: a `Map` for the catalogue, a `Cache` whose entries lapse
 on their own, and an append-only `Log`. It also shows the `Query[T]` vocabulary
 that reads them: `filter`, `sortBy`, `map`, `collect`, the aggregates `count` and
-`sum`, `groupBy`, and an `@indexed` field. A tiny HTTP service sits in front.
+`sum`, `groupBy`, the joins, and the `@indexed` and `@unique` annotations. A tiny HTTP service sits in front.
 
 ## The idea
 
@@ -34,10 +34,12 @@ the query text.
 projects into (Bynk has no anonymous tuples).
 
 [`src/stockroom/shop.bynk`](src/stockroom/shop.bynk) is the `Stockroom` agent.
-Its three fields, one of each kind:
+It has one field of each kind,
+and a second `Map` for the people who look after the aisles:
 
 ```bynk
 store products: Map[Sku, Product] @indexed(by: aisle)
+store keepers: Map[Aisle, Keeper] @unique(by: name)
 store holds: Cache[HoldCode, Sku] @ttl(15.minutes)
 store deliveries: Log[Delivery] @retain(30.days)
 ```
@@ -72,6 +74,26 @@ on call byAisle() -> Effect[List[AisleStock]] {
 }
 ```
 
+A join reads two maps at once. `joinOn` takes the other map, the value to match on
+each side, and a function that builds the row. A product whose aisle has no
+keeper is left out:
+
+```bynk
+products.filter((p) => p.onHand < below).joinOn(
+	keepers,
+	(p) => p.aisle,
+	(k) => k.aisle,
+	(p, k) => Reorder { sku: p.sku, keeper: k.name }
+).sortBy((r) => r.sku).collect()
+```
+
+`leftJoin` keeps those products too, so its keeper is an `Option`.
+
+`@unique(by: name)` says that nobody looks after two aisles. `assign` still
+checks first, because the caller should get an answer they can act on. The
+annotation is what makes it a rule: a handler that forgets to check can't commit
+a second aisle for the same person.
+
 `restock` reads with `get`, writes with `put` and appends a `Delivery` to the
 `Log`. `append` stamps the time, so the handler declares `given Clock`. The
 `Cache` handlers `hold` and `held` need the clock too, because a cache op
@@ -102,7 +124,8 @@ units.
 - [Agents](https://bynk-lang.org/book/reference/agents/): the storage kinds,
   their operations and the annotations.
 - [Query](https://bynk-lang.org/book/reference/types/#query): every builder and
-  terminal, plus joins.
+  terminal, and the joins.
+- [`@unique`](https://bynk-lang.org/reference/agents/#unique)
 - [Build a stateful agent](https://bynk-lang.org/book/guides/agents-and-state/stateful-agent/)
 - [`agent-state-machine`](../agent-state-machine/): an agent built on a `Cell`
   and invariants.

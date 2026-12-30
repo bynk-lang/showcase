@@ -24,6 +24,24 @@ type Product = {
 	onHand: Count,
 }
 
+--- The person who looks after an aisle, and restocks it.
+type Keeper = {
+	aisle: Aisle,
+	name: String where NonEmpty,
+}
+
+--- One line of the morning list: what to reorder, and who asks for it.
+type Reorder = {
+	sku: Sku,
+	keeper: String,
+}
+
+--- A product and its keeper, if its aisle has one.
+type Placed = {
+	sku: Sku,
+	keeper: Option[String],
+}
+
 --- One entry in the stock history: units of a product that arrived.
 type Delivery = {
 	sku: Sku,

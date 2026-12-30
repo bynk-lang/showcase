@@ -1,0 +1,43 @@
+---
+Which channel customers order through: a third listener, added once orders
+started to say.
+
+An order placed before that has no channel. It still decodes, and its
+`channel` reads as the default, `Web`. That suits a listener that doesn't care,
+but here it would count orders as web orders when nobody knows. So this one
+asks for version 2 and later, and never sees the older ones.
+---
+context shop.channels
+
+consumes shop.orders
+consumes bynk { Clock }
+
+--- How many orders came through one channel.
+agent ChannelCount {
+	key channel: String
+
+	--- The orders already counted, as in the sales tally.
+	store counted: Cache[String, ()] @ttl(7.days)
+	store orders: Cell[Int] = 0
+
+	on call add(orderId: String) -> Effect[()] given Clock {
+		let seen <- counted.get(orderId)
+		match seen {
+			Some(_) => (),
+			None => {
+				do counted.put(orderId, ())
+				let _ <- orders.update((n) => n + 1)
+			},
+		}
+	}
+
+	on call count() -> Effect[Int] {
+		orders
+	}
+}
+
+service CountChannel from Events(OrderPlaced) via schema(2..) {
+	on event(e: OrderPlaced) -> Effect[()] {
+		ChannelCount(e.channel.wireName()).add(e.orderId)
+	}
+}

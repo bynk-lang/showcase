@@ -1,0 +1,3 @@
+# The lock is part of this project: it counts the shapes `OrderPlaced` has had,
+# which is how the compiler knows that the current one is version 2.
+!bynk.schema.lock

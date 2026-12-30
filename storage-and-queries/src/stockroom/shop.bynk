@@ -6,6 +6,9 @@ consumes bynk { Clock }
 --- Why a restock can fail.
 type StockError = enum { UnknownSku }
 
+--- Why somebody can't be given an aisle.
+type KeeperError = enum { HasAnAisle }
+
 ---
 One shop's stockroom (a Cloudflare Durable Object per `branch`). It keeps three
 kinds of storage, each chosen for how the data lives:
@@ -13,6 +16,8 @@ kinds of storage, each chosen for how the data lives:
 - `products` is a `Map`: the catalogue, read through lazy `Query` chains.
   `@indexed(by: aisle)` keeps a secondary index, so the "what's in drinks?"
   filter becomes a lookup instead of a scan, with no change to the query text.
+- `keepers` is a `Map` too. `@unique(by: name)` says that nobody looks after two
+  aisles, and a write that would break that is never committed.
 - `holds` is a `Cache`: an item set aside for a customer lapses on its own after
   `@ttl(15.minutes)`, with no sweep job.
 - `deliveries` is a `Log`: an append-only history that `@retain(30.days)` trims
@@ -22,6 +27,7 @@ agent Stockroom {
 	key branch: String
 
 	store products: Map[Sku, Product] @indexed(by: aisle)
+	store keepers: Map[Aisle, Keeper] @unique(by: name)
 	store holds: Cache[HoldCode, Sku] @ttl(15.minutes)
 	store deliveries: Log[Delivery] @retain(30.days)
 
@@ -75,6 +81,45 @@ agent Stockroom {
 			products: rows.count(),
 			units: rows.sum((r) => r.onHand),
 		}).sortBy((s) => s.aisle).collect()
+	}
+
+	---
+	Give an aisle a keeper. The check gives the caller an answer they can use.
+	`@unique` is what makes the rule hold, even in a handler that forgets to
+	check.
+	---
+	on call assign(keeper: Keeper) -> Effect[Result[(), KeeperError]] {
+		let already <- keepers.filter((k) => k.name == keeper.name).first()
+		match already {
+			Some(k) if k.aisle != keeper.aisle => Err(HasAnAisle),
+			_ => {
+				do keepers.put(keeper.aisle, keeper)
+				Ok(())
+			},
+		}
+	}
+
+	---
+	What's running low, with the keeper to ask. `joinOn` pairs a product with
+	the keeper of the same aisle, and leaves out a product that has none.
+	---
+	on call toReorder(below: Int) -> Effect[List[Reorder]] {
+		products
+			.filter((p) => p.onHand < below)
+			.joinOn(keepers, (p) => p.aisle, (k) => k.aisle, (p, k) => Reorder {
+				sku: p.sku,
+				keeper: k.name,
+			})
+			.sortBy((r) => r.sku)
+			.collect()
+	}
+
+	--- Every product and its keeper. `leftJoin` keeps the products that have none.
+	on call placed() -> Effect[List[Placed]] {
+		products.leftJoin(keepers, (p) => p.aisle, (k) => k.aisle, (p, k) => Placed {
+			sku: p.sku,
+			keeper: k.map((k) => k.name),
+		}).sortBy((r) => r.sku).collect()
 	}
 
 	--- Set one item aside under `code`. `put` stamps its expiry, so it needs the clock.

@@ -6,13 +6,13 @@ subscriber running.
 suite shop.orders
 
 case "a placed order is announced once" {
-	let r <- checkout.call("o-1", "ada", Region.Domestic, 2500)
+	let r <- checkout.call("o-1", "ada", Region.Domestic, 2500, Channel.App)
 	expect r is Ok(_)
 	expect Events.emit called once
 }
 
 case "a refused order is never announced" {
-	let r <- checkout.call("o-2", "ada", Region.Domestic, 0)
+	let r <- checkout.call("o-2", "ada", Region.Domestic, 0, Channel.App)
 	expect r is Err(_)
 	expect Events.emit called 0 times
 }
