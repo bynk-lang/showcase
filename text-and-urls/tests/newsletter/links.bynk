@@ -1,0 +1,65 @@
+suite newsletter.links
+
+const Site: Url = Url {
+	scheme: "https",
+	host: "example.com",
+	port: None,
+	path: "",
+	query: [],
+	fragment: None,
+}
+
+case "links are found in running text, without the punctuation around them" {
+	let text = "See https://example.com/a?b=1, or (http://example.org)."
+	expect linksIn(text) == ["https://example.com/a?b=1", "http://example.org"]
+	expect linksIn("No links here.") == []
+}
+
+case "tracking goes and everything else stays" {
+	let link = "https://example.com/seeds?utm_source=news&colour=red&fbclid=x1#prices"
+	expect withoutTracking(link) == "https://example.com/seeds?colour=red#prices"
+	expect withoutTracking("https://example.com/?utm_source=news") == "https://example.com/"
+}
+
+case "a parameter that only looks like tracking is kept" {
+	// `matchesRegex` has to match the whole name.
+	let link = "https://example.com/?my_utm_source=1"
+	expect withoutTracking(link) == link
+}
+
+case "text that isn't a web address comes back as it was" {
+	expect withoutTracking("not a link") == "not a link"
+}
+
+case "a search for anything stays in one parameter" {
+	let link = searchLink(Site, "salt & pepper é")
+	expect link == "https://example.com/search?q=salt%20%26%20pepper%20%C3%A9"
+	expect parse(link).andThen((u) => param(u, "q")) == Some("salt & pepper é")
+}
+
+case "a topic with a slash in it survives the trip" {
+	let link = topicLink(Site, "R&D/Labs")
+	expect link == "https://example.com/topics/R%26D%2FLabs"
+	expect topicOf(link) == Some("R&D/Labs")
+	expect topicOf("https://example.com/about") == None
+}
+
+property "any topic comes back from its own link" {
+	for all topic: String {
+		expect topicOf(topicLink(Site, topic)) == Some(topic)
+	}
+}
+
+case "a heading is read by its parts" {
+	expect heading("Issue 12: Spring bulbs") == Some(Heading { issue: 12, title: "Spring bulbs" })
+	expect heading("ISSUE 3:Soil") == Some(Heading { issue: 3, title: "Soil" })
+	expect heading("Spring bulbs") == None
+}
+
+case "tags can be separated by commas or semicolons" {
+	expect tags(" spring ,bulbs;  soil;") == ["spring", "bulbs", "soil"]
+}
+
+case "a preview is one line" {
+	expect preview("Hello,\n\n  gardeners") == "Hello, gardeners"
+}

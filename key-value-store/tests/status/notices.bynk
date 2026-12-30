@@ -1,0 +1,56 @@
+---
+Notices, over the wire. In a test the namespace is in memory, and it doesn't take
+keys away when their time is up. `expiry.bynk` checks what `Kv` is asked for.
+---
+suite status.notices as system
+
+case "a notice can be read back" {
+	let _ <- api.PUT(
+		"/notices/:area/:id",
+		"payments",
+		"slow-refunds",
+		"Refunds are slow today"
+	) by Visitor
+	let r <- api.GET("/notices/:area/:id", "payments", "slow-refunds") by Visitor
+	expect r is Ok("Refunds are slow today")
+}
+
+case "an area lists its own notices and nobody else's" {
+	let _ <- api.PUT(
+		"/notices/:area/:id",
+		"payments",
+		"slow-refunds",
+		"Refunds are slow"
+	) by Visitor
+	let _ <- api.PUT(
+		"/notices/:area/:id",
+		"payments",
+		"card-outage",
+		"Cards are failing"
+	) by Visitor
+	let _ <- api.PUT("/notices/:area/:id", "search", "reindex", "Results may be old") by Visitor
+	let r <- api.GET("/notices/:area", "payments") by Visitor
+	expect r is Ok(["card-outage", "slow-refunds"])
+}
+
+case "a notice that is taken down is gone" {
+	let _ <- api.PUT(
+		"/notices/:area/:id",
+		"payments",
+		"slow-refunds",
+		"Refunds are slow"
+	) by Visitor
+	let _ <- api.DELETE("/notices/:area/:id", "payments", "slow-refunds") by Visitor
+	let r <- api.GET("/notices/:area/:id", "payments", "slow-refunds") by Visitor
+	expect r is NotFound
+}
+
+case "taking down a notice that isn't there is fine" {
+	let r <- api.DELETE("/notices/:area/:id", "payments", "never-was") by Visitor
+	expect r is NoContent
+}
+
+case "an area's name can't reach into another area" {
+	let r <- api.GET("/notices/:area", Wire("pay:ments")) by Visitor
+	expect r is Rejected(_)
+}

@@ -1,0 +1,90 @@
+---
+Notices on a status page: written now and then by staff, and read by everyone
+on every visit. That's what `Kv` is for.
+
+Cloudflare keeps copies of a key close to readers, so a read is quick
+anywhere, and a change can take a minute or so to reach everyone. A late
+notice is fine. A late bank balance isn't, and belongs in an agent.
+---
+context status.notices
+
+consumes bynk.cloudflare { Kv, KvTtl }
+
+--- The service a notice is about, such as `payments`.
+type Area = String where Matches("[a-z]{1,20}")
+
+--- A notice's name within its area.
+type NoticeId = String where Matches("[a-z0-9-]{1,40}")
+
+type Notice = String where NonEmpty && MaxLength(200)
+
+---
+How long a notice about planned work stays up. `Kv` can't keep a key for less
+than a minute, and the type knows it: `30.seconds` here wouldn't compile.
+---
+const PlannedWork: KvTtl = 4.hours
+
+---
+Keys in `Kv` are one flat list, so the parts go in the key, widest first. That
+makes "everything about payments" a prefix.
+---
+fn keyOf(area: Area, id: NoticeId) -> String {
+	"\(prefixOf(area))\(id)"
+}
+
+fn prefixOf(area: Area) -> String {
+	"notice:\(area):"
+}
+
+service api from http {
+	--- Puts up a notice that stays until somebody takes it down.
+	on PUT("/notices/:area/:id") (area: Area, id: NoticeId, body: Notice)
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Kv
+	{
+		let _ <- Kv.put(keyOf(area, id), body)
+		NoContent
+	}
+
+	--- Puts up a notice that `Kv` takes down by itself.
+	on PUT("/planned/:area/:id") (area: Area, id: NoticeId, body: Notice)
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Kv
+	{
+		let _ <- Kv.putTtl(keyOf(area, id), body, PlannedWork)
+		NoContent
+	}
+
+	--- Takes a notice down. Deleting a key that isn't there is not an error.
+	on DELETE("/notices/:area/:id") (area: Area, id: NoticeId)
+		-> Effect[HttpResult[()]]
+		by Visitor
+		given Kv
+	{
+		let _ <- Kv.delete(keyOf(area, id))
+		NoContent
+	}
+
+	on GET("/notices/:area/:id") (area: Area, id: NoticeId)
+		-> Effect[HttpResult[String]]
+		by Visitor
+		given Kv
+	{
+		let text <- Kv.get(keyOf(area, id))
+		match text {
+			None => NotFound,
+			Some(t) => Ok(t),
+		}
+	}
+
+	---
+	The names of an area's notices. A listing gives keys and not values, so
+	the page fetches the ones it wants to show.
+	---
+	on GET("/notices/:area") (area: Area) -> Effect[HttpResult[List[String]]] by Visitor given Kv {
+		let keys <- Kv.list(Some(prefixOf(area)))
+		Ok(keys.map((k) => k.replaceFirst(prefixOf(area), "")))
+	}
+}

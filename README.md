@@ -14,6 +14,7 @@ to read next in [the book](https://bynk-lang.org/book/).
 | Project | Shows | Book |
 |---|---|---|
 | [`refined-types`](refined-types/) | refined types, literal admission, validating at the boundary | [Define and validate](https://bynk-lang.org/book/guides/type-system/define-and-validate/) |
+| [`text-and-urls`](text-and-urls/) | regular expressions checked at compile time, and `bynk.url` to take a link apart and put it back together | [Regular expressions](https://bynk-lang.org/reference/types/#regular-expressions) |
 | [`results-and-optionals`](results-and-optionals/) | `Result`, optionals, and propagating failure | [Result and optionals](https://bynk-lang.org/book/guides/type-system/result-and-optionals/) |
 | [`pattern-matching`](pattern-matching/) | `match` on records, lists and ranges; narrowing with `is` | [Match](https://bynk-lang.org/book/guides/type-system/match/) |
 | [`generics`](generics/) | generic types and functions, `Eq`/`Ord` bounds, ordering your own types | [Generics](https://bynk-lang.org/book/reference/generics/) |
@@ -21,6 +22,7 @@ to read next in [the book](https://bynk-lang.org/book/).
 | [`wrap-a-library`](wrap-a-library/) | an `adapter`: an npm library behind a capability, its TypeScript binding checked against the contract, and a thrown error turned into a `Result` | [Wrap a library as an adapter](https://bynk-lang.org/book/guides/effects-and-capabilities/wrap-a-library/) |
 | [`agent-state-machine`](agent-state-machine/) | agents, a `Cell`, and invariants | [State machine](https://bynk-lang.org/book/guides/agents-and-state/state-machine/) |
 | [`storage-and-queries`](storage-and-queries/) | agent storage (`Map`, `Cache`, `Log`) and `Query[T]` | [Agents](https://bynk-lang.org/book/reference/agents/) |
+| [`key-value-store`](key-value-store/) | Cloudflare KV with `Kv`: when it fits, listing by prefix, and entries that expire with `putTtl` | [Capabilities](https://bynk-lang.org/reference/bynk-capabilities/) |
 | [`evolving-stored-state`](evolving-stored-state/) | changing what an agent stores without losing it: `migrate from`, `replaces`, `removed agent`, and tests that `seed` a record from an earlier release | [Change stored state safely](https://bynk-lang.org/book/guides/agents-and-state/stateful-agent/#change-stored-state-safely) |
 | [`sql-databases`](sql-databases/) | a D1 database: migrations, `"""sql` statements, typed reads with `select[T]` and `firstAs[T]`, SQL checked against the schema at compile time, `Sql` and `Decode` errors | [Query rows into a record](https://bynk-lang.org/book/guides/effects-and-capabilities/query-rows-into-a-record/) |
 | [`postgres`](postgres/) | an existing Postgres database through Hyperdrive: `$n` parameters, typed reads, an all-or-none `transaction`, and tests on PGlite (experimental) | [Connect an existing Postgres database](https://bynk-lang.org/book/guides/effects-and-capabilities/connect-an-existing-postgres-database/) |
@@ -28,10 +30,12 @@ to read next in [the book](https://bynk-lang.org/book/).
 | [`mutation-testing`](mutation-testing/) | `bynk test --mutate`: would the suite notice if the code were wrong? A rule whose every mutant is killed | [Run your tests](https://bynk-lang.org/book/guides/testing/run-tests/) |
 | [`function-contracts`](function-contracts/) | `requires` and `ensures` on a pure function, checked at every call and attacked by the test runner, and the `dev` and `release` profiles | [Contracts](https://bynk-lang.org/book/reference/testing/#contracts) |
 | [`actors-and-authorisation`](actors-and-authorisation/) | public and authenticated routes, claim checks, an agent keyed by the caller | [Authorisation](https://bynk-lang.org/book/guides/actors/authorisation/) |
+| [`several-callers`](several-callers/) | one route for a signed-in member, a machine with a token and a visitor: `by who: Member \| Visitor`, a `match` on which it was, and reading a token's claims | [Serve several kinds of caller](https://bynk-lang.org/book/guides/actors/multiple-callers/) |
 | [`verify-webhooks`](verify-webhooks/) | signed webhooks verified for you; signing your own data | [Verify webhooks](https://bynk-lang.org/book/guides/actors/verify-webhooks/) |
 | [`idempotency`](idempotency/) | at-least-once deliveries handled at most once: `Idempotency.claim` lets the first attempt win, `remember` and `dedup` replay its answer, and a failed attempt gives its key back | [Deduplicate at-least-once deliveries](https://bynk-lang.org/book/guides/effects-and-capabilities/deduplicate-at-least-once-deliveries/) |
 | [`scheduled-jobs`](scheduled-jobs/) | cron handlers, driven from tests at a chosen time | [Cron](https://bynk-lang.org/book/guides/entry-points/cron/) |
 | [`queues`](queues/) | sending to a queue, consuming it, `Ack` and `Retry` | [Queue](https://bynk-lang.org/book/guides/entry-points/queue/) |
+| [`queue-batches`](queue-batches/) | `on batch`: one call for many messages, retrying only the ones that failed, and a `delivery` policy with a dead-letter queue | [Batch handler](https://bynk-lang.org/reference/queue/#batch-handler) |
 | [`inbound-email`](inbound-email/) | a service bound to an email address decides each message (accept, reject, forward or reply) and trusts the sender's DMARC verdict, never `from` (experimental) | [Receive email](https://bynk-lang.org/book/guides/entry-points/receive-email/) |
 | [`events`](events/) | declaring, emitting and subscribing to events | [Understand events](https://bynk-lang.org/book/guides/events/understand-events/) |
 | [`evolving-a-contract`](evolving-a-contract/) | one context calling another, tested across the real wire, and a request field added with a default so the callee can deploy first | [Contract skew](https://bynk-lang.org/book/guides/projects-build-and-deployment/contract-skew/) |
@@ -52,6 +56,7 @@ to read next in [the book](https://bynk-lang.org/book/).
 | [`oidc`](oidc/) | `Oidc` actors verify an identity provider's tokens against its public JWKS, and a handler reads the verified claims | [Authenticate with OIDC](https://bynk-lang.org/book/guides/actors/authenticate-with-oidc/) |
 | [`signed-cookie-sessions`](signed-cookie-sessions/) | a `SignedCookie` actor signs a browser in with `User.issue` and out with `User.expire`, verifies the cookie at the edge, refuses cross-site sign-ins and changes, and is probed with `by Forged` and `by Expired` | [Authenticate a browser with a signed cookie](https://bynk-lang.org/book/guides/actors/authenticate-with-a-signed-cookie/) |
 | [`websocket`](websocket/) | accepting a WebSocket upgrade authenticated at the edge, handing the `Connection` to an agent, and broadcasting to a room, tested against a `TestConnection` | [Handle a WebSocket connection](https://bynk-lang.org/book/guides/entry-points/websocket/) |
+| [`live-updates`](live-updates/) | server-sent events for a browser's `EventSource`: `SseEvent`, a typed `Streaming` answer, and resuming from `Last-Event-ID` | [Structured events](https://bynk-lang.org/reference/http/#structured-events) |
 
 ## Running a project
 
