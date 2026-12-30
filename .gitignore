@@ -5,6 +5,7 @@ out-js/
 node_modules/
 .wrangler/
 # Showcase projects are never deployed, so `bynk dev` lock files are noise.
-# `evolving-stored-state` keeps its schema lock, with a `.gitignore` of its own.
+# `evolving-stored-state` and `events` keep their schema locks, each with a
+# `.gitignore` of its own.
 bynk.schema.lock
 bynk.deploy.lock

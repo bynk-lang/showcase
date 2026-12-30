@@ -91,8 +91,9 @@ products.filter((p) => p.onHand < below).joinOn(
 
 `@unique(by: name)` says that nobody looks after two aisles. `assign` still
 checks first, because the caller should get an answer they can act on. The
-annotation is what makes it a rule: a handler that forgets to check can't commit
-a second aisle for the same person.
+annotation is what makes it a rule. `importKeepers` takes a whole list and checks
+nothing, and a list that gives somebody two aisles faults. None of it is kept,
+because a handler's writes are committed together or not at all.
 
 `restock` reads with `get`, writes with `put` and appends a `Delivery` to the
 `Log`. `append` stamps the time, so the handler declares `given Clock`. The

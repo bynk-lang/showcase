@@ -78,6 +78,10 @@ What that buys you:
    }
    ```
 
+   Cloudflare does the retrying, so no test here can show it. The
+   [reference](https://bynk-lang.org/book/concepts/events/understand-events/#delivery-settings)
+   lists the settings.
+
 3. [`src/shop/sales.bynk`](src/shop/sales.bynk): an unfiltered subscriber
    that tallies every order, whatever its region, and dedups the same way.
 4. [`src/shop/channels.bynk`](src/shop/channels.bynk): a subscriber that asks for

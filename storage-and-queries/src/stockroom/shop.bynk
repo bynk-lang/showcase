@@ -85,8 +85,7 @@ agent Stockroom {
 
 	---
 	Give an aisle a keeper. The check gives the caller an answer they can use.
-	`@unique` is what makes the rule hold, even in a handler that forgets to
-	check.
+	`@unique` is what makes the rule hold, as `importKeepers` shows.
 	---
 	on call assign(keeper: Keeper) -> Effect[Result[(), KeeperError]] {
 		let already <- keepers.filter((k) => k.name == keeper.name).first()
@@ -97,6 +96,15 @@ agent Stockroom {
 				Ok(())
 			},
 		}
+	}
+
+	---
+	Take a whole list of keepers, from a spreadsheet. Nothing here checks for a
+	name that comes twice. `@unique` does, when the handler's writes are
+	committed: a list that breaks the rule faults, and none of it is kept.
+	---
+	on call importKeepers(list: List[Keeper]) -> Effect[()] {
+		list.forEach((k) => keepers.put(k.aisle, k))
 	}
 
 	---

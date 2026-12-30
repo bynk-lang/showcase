@@ -14,7 +14,7 @@ exports transparent { OrderPlaced, Region, Channel }
 --- Where an order ships. The loyalty scheme only runs at home.
 type Region = enum { Domestic, International }
 
---- Where the customer was when they ordered.
+--- How the customer ordered: on the web, in the app or by phone.
 type Channel = enum { Web, App, Phone }
 
 ---

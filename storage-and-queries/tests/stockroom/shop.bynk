@@ -90,6 +90,44 @@ case "nobody looks after two aisles" {
 	expect again == Ok(())
 }
 
+case "a list that gives somebody two aisles is refused as a whole" {
+	do Stockroom("a").shelve(oats())
+	let list = [
+		Keeper {
+			aisle: "breakfast",
+			name: "Bob",
+		},
+		Keeper {
+			aisle: "drinks",
+			name: "Ann",
+		},
+		Keeper {
+			aisle: "frozen",
+			name: "Ann",
+		},
+	]
+	expect Stockroom("a").importKeepers(list) faults
+	// Bob's line was fine, but it was in the same handler, so it isn't kept.
+	let all <- Stockroom("a").placed()
+	expect all == [Placed { sku: "oats", keeper: None }]
+}
+
+case "a list with a name for each aisle is kept" {
+	do Stockroom("a").shelve(oats())
+	let _ <- Stockroom("a").importKeepers([
+		Keeper {
+			aisle: "breakfast",
+			name: "Bob",
+		},
+		Keeper {
+			aisle: "drinks",
+			name: "Ann",
+		},
+	])
+	let all <- Stockroom("a").placed()
+	expect all == [Placed { sku: "oats", keeper: Some("Bob") }]
+}
+
 case "an empty stockroom aggregates to zero" {
 	let cents <- Stockroom("empty").stockValue()
 	expect cents == 0
