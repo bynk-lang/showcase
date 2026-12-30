@@ -1,0 +1,33 @@
+---
+QR codes, drawn by an npm library.
+
+An adapter is the one place where TypeScript enters a Bynk program. This file
+is the contract: what the rest of the program may ask for, in Bynk's types.
+`qr.binding.ts`, beside it, keeps that contract with the `qrcode-generator`
+package. Nothing outside these two files knows which library it is.
+---
+adapter tickets.qr
+
+binding "./qr.binding.ts" requires { "qrcode-generator": "~2.0.4" }
+exports capability { Qr }
+exports transparent { QrError, Svg }
+
+--- An SVG drawing, as markup.
+type Svg = String where NonEmpty
+
+---
+Why there is no drawing. The library throws a string when the text is too
+long; the binding turns that into a value a caller has to deal with.
+---
+type QrError = enum { TooLong }
+
+capability Qr {
+	--- Draws `text` as a QR code.
+	fn draw(text: String) -> Effect[Result[Svg, QrError]]
+}
+
+---
+An external provider has no body here. The binding must export a class of this
+name, and the build type-checks that class against the capability.
+---
+provides Qr = QrCodeGenerator

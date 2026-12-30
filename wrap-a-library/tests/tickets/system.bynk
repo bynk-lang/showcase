@@ -1,0 +1,12 @@
+--- The whole path: a request, the deployed Worker and the library inside it.
+suite tickets.door as system
+
+case "a ticket's code is drawn over the wire" {
+	let r <- api.GET("/tickets/:id/code.svg", "T-000001") by Visitor
+	expect r is Raw(_, "image/svg+xml")
+}
+
+case "a malformed ticket number is refused at the boundary" {
+	let r <- api.GET("/tickets/:id/code.svg", Wire("T-1")) by Visitor
+	expect r is Rejected(RefinementViolation(_))
+}

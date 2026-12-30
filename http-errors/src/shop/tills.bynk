@@ -1,0 +1,74 @@
+---
+The same idea for clients that can't change. The shop's old tills expect every
+error as `{"code": "…"}`, so this service writes that body itself.
+---
+context shop.tills
+
+--- A till's number, printed on its side.
+type TillId = Int where InRange(1, 40)
+
+--- What a till reports when it closes.
+type Takings = {
+	pence: Int,
+}
+
+--- The body the tills were built to read.
+fn tillError(code: String) -> Bytes {
+	Bytes.fromUtf8(Json.encodePlain(TillError { code: code }))
+}
+
+type TillError = {
+	code: String,
+}
+
+agent Till {
+	key id: TillId
+
+	store closed: Cell[Bool]
+
+	--- Closes the till, and reports whether it was open.
+	on call close() -> Effect[Bool] {
+		if closed {
+			false
+		} else {
+			closed := true
+			true
+		}
+	}
+}
+
+service api from http {
+	limits {
+		maxBody: 1_000,
+	}
+
+	---
+	Runs when the router refuses a request, instead of the router's own body.
+	It chooses only the body. The status has to stay the rejection's own, so
+	a refusal can't be dressed up as something else.
+	---
+	on rejected(why: BoundaryRejection) -> Effect[HttpResult[()]] {
+		match why {
+			PayloadTooLarge(_) => RawError(
+				PayloadTooLarge,
+				tillError("TOO_LONG"),
+				"application/json"
+			),
+			MethodNotAllowed => RawError(
+				MethodNotAllowed,
+				tillError("NO_SUCH_ACTION"),
+				"application/json"
+			),
+			_ => RawError(BadRequest, tillError("BAD_REQUEST"), "application/json"),
+		}
+	}
+
+	on POST("/tills/:id/close") (id: TillId, body: Takings) -> Effect[HttpResult[()]] by Visitor {
+		let wasOpen <- Till(id).close()
+		if wasOpen {
+			NoContent
+		} else {
+			RawError(Conflict, tillError("ALREADY_CLOSED"), "application/json")
+		}
+	}
+}

@@ -1,0 +1,3 @@
+# The lock is part of this project: the migration and its tests read the older
+# versions from it.
+!bynk.schema.lock

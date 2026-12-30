@@ -1,0 +1,20 @@
+---
+The tickets, with the library out of the way. At this tier an adapter's
+capability has no provider until a case stubs it.
+---
+suite tickets.door
+
+consumes tickets.qr { Qr, QrError }
+
+case "a drawing is served as an image" {
+	stub Qr.draw(_) returns Ok("<svg/>")
+	let r <- api.GET("/tickets/:id/code.svg", "T-000001") by Visitor
+	expect r is Raw(_, "image/svg+xml")
+	expect Qr.draw called once with text == "https://tickets.example/T-000001"
+}
+
+case "a code that can't be drawn is the server's fault" {
+	stub Qr.draw(_) returns Err(QrError.TooLong)
+	let r <- api.GET("/tickets/:id/code.svg", "T-000001") by Visitor
+	expect r is ServerError(_)
+}

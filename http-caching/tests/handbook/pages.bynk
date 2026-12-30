@@ -1,0 +1,84 @@
+---
+Caching is a conversation about headers, so these cases run over the wire, and
+send the headers a browser or an editor's client would.
+---
+suite handbook.pages as system
+
+case "a reader who has the current page is told it hasn't changed" {
+	let _ <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v0\"") },
+		"Keep receipts."
+	) by Visitor
+	let r <- api.GET(
+		"/pages/:slug",
+		"expenses",
+		RequestHeaders.of(["If-None-Match: \"v1\""])
+	) by Visitor
+	expect r is NotModified
+}
+
+case "a reader with an older page is sent the new one" {
+	let _ <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v0\"") },
+		"Keep receipts."
+	) by Visitor
+	let _ <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v1\"") },
+		"Keep every receipt."
+	) by Visitor
+	let r <- api.GET(
+		"/pages/:slug",
+		"expenses",
+		RequestHeaders.of(["If-None-Match: \"v1\""])
+	) by Visitor
+	expect r is Raw(_, _)
+}
+
+case "the second of two editors is told the page has moved on" {
+	let _ <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v0\"") },
+		"Keep receipts."
+	) by Visitor
+	let ann <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v1\"") },
+		"Ann's edit"
+	) by Visitor
+	let bob <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: Some("\"v1\"") },
+		"Bob's edit"
+	) by Visitor
+	expect ann is Ok(2)
+	expect bob is PreconditionFailed(_)
+}
+
+case "an edit that names no version is refused" {
+	let r <- api.PUT(
+		"/pages/:slug",
+		"expenses",
+		EditHeaders { ifMatch: None },
+		"Anything"
+	) by Visitor
+	expect r is PreconditionRequired(_)
+}
+
+case "a page nobody has written is not found" {
+	let r <- api.GET("/pages/:slug", "parking") by Visitor
+	expect r is NotFound
+}
+
+case "the opening hours are served" {
+	let r <- api.GET("/hours") by Visitor
+	expect r is Ok(_)
+}

@@ -1,0 +1,33 @@
+---
+What an old till is told. A rendered rejection has the till's body in place of
+the router's, so it reads here as a response with a status, not as `Rejected`.
+---
+suite shop.tills as system
+
+case "closing a till twice is a conflict" {
+	let first <- api.POST("/tills/:id/close", 3, Takings { pence: 12_050 }) by Visitor
+	expect first is NoContent
+	let second <- api.POST("/tills/:id/close", 3, Takings { pence: 12_050 }) by Visitor
+	expect second is Conflict(_)
+}
+
+case "a malformed report is a 400 in the till's own shape" {
+	let r <- api.POST("/tills/:id/close", 3, Wire("oops")) by Visitor
+	expect r is Handled(BadRequest(_))
+}
+
+case "an unknown till is refused at the boundary" {
+	let r <- api.POST("/tills/:id/close", Wire("99"), Takings { pence: 0 }) by Visitor
+	expect r is Handled(BadRequest(_))
+}
+
+case "a report over the limit is a 413 in the till's own shape" {
+	let long = "{\"pence\": 1, \"note\": \"\("x".repeat(2_000))\"}"
+	let r <- api.POST("/tills/:id/close", 3, Wire(long)) by Visitor
+	expect r is Handled(PayloadTooLarge(_))
+}
+
+case "the wrong method is still a 405" {
+	let r <- api.GET("/tills/:id/close")
+	expect r is Rejected(MethodNotAllowed)
+}

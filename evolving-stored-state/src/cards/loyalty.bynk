@@ -1,0 +1,71 @@
+---
+A shop's loyalty cards, two releases after they first shipped.
+
+Customers' cards are already stored, so a change to what a `Card` keeps has to
+say what becomes of the old records. `bynk.schema.lock` holds the shape each
+release stored, and the build refuses a change that would lose or misread one.
+---
+context cards.loyalty
+
+--- What a customer pays at the till, in pence.
+type Pence = Int where Positive
+
+---
+The parts of a version 1 card that the migration reads. The build checks them
+against version 1 in `bynk.schema.lock`, so they can't drift from what is
+stored.
+---
+type CardV1 = {
+	owner: String,
+	spentPounds: Int,
+}
+
+---
+One customer's card. What it has stored, release by release:
+
+1. `owner`, `spentPounds` and `promoCode`.
+2. Spending is counted in pence, and promo codes are gone. A value is computed
+   and a field is dropped, so this needed a migration step.
+3. `owner` became `holder`. The value and its type didn't change, so
+   `replaces` is enough, and there is no step from 2.
+---
+agent Card {
+	key id: String
+
+	store holder: Cell[String] replaces owner
+	store spentPence: Cell[Int]
+
+	---
+	Carries a version 1 card to today's shape, the first time it is loaded.
+	A step always writes the current fields, so when release 3 renamed
+	`owner`, the build asked for that here too.
+	---
+	migrate from 1 (old: CardV1) {
+		holder := old.owner
+		spentPence := old.spentPounds * 100
+		drop promoCode
+	}
+
+	on call open(name: String) -> Effect[()] {
+		holder := name
+	}
+
+	on call spend(amount: Pence) -> Effect[()] {
+		let _ <- spentPence.update((total) => total + amount)
+	}
+
+	on call holder() -> Effect[String] {
+		holder
+	}
+
+	on call spent() -> Effect[Int] {
+		spentPence
+	}
+}
+
+---
+Stamp cards were withdrawn in release 2. Deleting the agent alone would be
+refused, because its data is still stored. This line says that the data goes
+too, and `bynk deploy` asks for the name before it deletes anything.
+---
+removed agent Stamps

@@ -1,0 +1,124 @@
+---
+A staff handbook that is read often and edited now and then.
+
+HTTP caching asks two questions about an answer: has it changed, and for how
+long may a reader not ask? The first has an answer the code can work out, an
+entity tag. The second is a judgement, so a route declares it with `@cache`.
+---
+context handbook.pages
+
+--- A page's name in its address, such as `expenses`.
+type Slug = String where Matches("[a-z][a-z-]{0,39}")
+
+type PageText = String where NonEmpty
+
+--- A page, with a number that goes up by one at every edit.
+type Page = {
+	text: String,
+	version: Int,
+}
+
+--- What an editor's client sends to say which version it read.
+type EditHeaders = {
+	@name("if-match") ifMatch: Option[String],
+}
+
+---
+A page's entity tag. HTTP wants the quotes to be part of the value. With no
+`W/` in front it's a strong tag, which is the kind `If-Match` can compare.
+---
+fn tag(version: Int) -> String {
+	"\"v\(version)\""
+}
+
+--- What became of an edit.
+type Edit =
+	| Saved(version: Int)
+	| Stale
+
+--- One page of the handbook. Version 0 has never been written.
+agent Entry {
+	key slug: Slug
+
+	store page: Cell[Page] = Page {
+		text: "",
+		version: 0,
+	}
+
+	on call read() -> Effect[Page] {
+		page
+	}
+
+	---
+	Saves an edit only if `ifMatch` still names the current version. The
+	comparison and the write are one handler, so two editors who both read
+	version 3 can't both save version 4.
+	---
+	on call save(ifMatch: String, text: PageText) -> Effect[Edit] {
+		if ifMatch != tag(page.version) {
+			Stale
+		} else {
+			let next = page.version + 1
+			page := Page {
+				text: text,
+				version: next,
+			}
+			Saved(next)
+		}
+	}
+}
+
+service api from http {
+	---
+	A page as text. `RawTagged` sends the tag with it. When a reader comes
+	back with that tag in `If-None-Match`, the router answers `304` with no
+	body, and there is nothing to write for that.
+
+	With no `@cache`, readers ask every time, so an edit shows at once.
+	---
+	on GET("/pages/:slug") (slug: Slug) -> Effect[HttpResult[()]] by Visitor {
+		let page <- Entry(slug).read()
+		if page.version == 0 {
+			NotFound
+		} else {
+			RawTagged(Bytes.fromUtf8(page.text), "text/plain; charset=utf-8", tag(page.version))
+		}
+	}
+
+	---
+	Edits a page, or writes the first version of one with the tag `"v0"`.
+
+	An edit has to say which version it changes. Without that, the second of
+	two editors would quietly undo the first one's work.
+	---
+	on PUT("/pages/:slug") (slug: Slug, headers: EditHeaders, body: PageText)
+		-> Effect[HttpResult[Int]]
+		by Visitor
+	{
+		match headers.ifMatch {
+			None => PreconditionRequired("send If-Match with the ETag of the page you read"),
+			Some(ifMatch) => {
+				let edit <- Entry(slug).save(ifMatch, body)
+				match edit {
+					Saved(version) => Ok(version),
+					Stale => PreconditionFailed("the page changed since you read it"),
+				}
+			},
+		}
+	}
+
+	---
+	The office's opening hours. They change a few times a year and are the
+	same for everyone, so any cache may keep them for an hour without asking.
+	A JSON answer gets its tag for free: the router hashes the body.
+	---
+	@cache(maxAge: 1.hour, scope: public)
+	on GET("/hours") () -> Effect[HttpResult[Hours]] by Visitor {
+		Ok(Hours { opens: "09:00", closes: "17:30" })
+	}
+}
+
+type Hours = {
+	opens: String,
+	closes: String,
+}
