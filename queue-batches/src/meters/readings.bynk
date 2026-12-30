@@ -1,0 +1,101 @@
+---
+Electricity meters report every few minutes. The billing system would rather
+have one request with fifty readings than fifty requests, so the consumer
+takes the whole batch in one call.
+---
+context meters.readings
+
+consumes bynk { Fetch, Logger, Secrets, Request, Method }
+consumes bynk.cloudflare { Queued, BatchResult }
+
+--- One reading, as a meter sends it. `id` is the meter's own, and never repeats.
+type Reading = {
+	id: String,
+	meter: String,
+	wattHours: Int,
+}
+
+--- The ids the billing system couldn't take this time.
+type Busy = {
+	busy: List[String],
+}
+
+--- The billing system gave no usable answer, so we don't know what it kept.
+type Unreachable = enum { Unreachable }
+
+---
+The billing system, in our words. It takes many readings at once and says
+which ones to send again. Sending one twice is safe, because it keeps
+one reading per id.
+---
+capability Billing {
+	fn submit(readings: List[Reading]) -> Effect[Result[List[String], Unreachable]]
+}
+
+provides Billing = HttpBilling given Fetch, Secrets {
+	fn submit(readings: List[Reading]) -> Effect[Result[List[String], Unreachable]] {
+		let base <- Secrets.get("BILLING_URL")
+		match base {
+			None => Err(Unreachable),
+			Some(url) => {
+				let answer <- Fetch.send(Request {
+					method: Post,
+					url: "\(url.reveal())/readings",
+					contentType: Some("application/json"),
+					authorization: None,
+					headers: Map.empty(),
+					body: Some(Json.encode(readings)),
+				})
+				match answer {
+					Err(_) => Err(Unreachable),
+					Ok(r) => if r.status != 200 {
+						Err(Unreachable)
+					} else {
+						match Json.decode[Busy](r.body) {
+							Err(_) => Err(Unreachable),
+							Ok(found) => Ok(found.busy),
+						}
+					},
+				}
+			},
+		}
+	}
+}
+
+service billing from queue("meter-readings") {
+	// Up to fifty readings a call, or however many have arrived in ten seconds.
+	// A reading that has failed five times goes to a queue of its own, for a
+	// person to look at.
+	delivery {
+		batchSize: 50,
+		batchWait: 10.seconds,
+		retries: 5,
+		retryDelay: 1.minute,
+		deadLetter: "meter-readings-failed",
+	}
+
+	---
+	Sends the batch on in one request, and names what to retry. Every message
+	that isn't named is acknowledged, so the readings that worked aren't sent
+	again because of one that didn't.
+	---
+	on batch(items: List[Queued[Reading]])
+		-> Effect[BatchResult]
+		by Producer
+		given Billing, Logger
+	{
+		// A reading below zero can never be right, so retrying it is no use.
+		// It isn't sent, and it isn't named below, so it's acknowledged.
+		let good = items.filter((i) => i.message.wattHours >= 0)
+		let answer <- Billing.submit(good.map((i) => i.message))
+		match answer {
+			Ok(busy) => BatchResult {
+				retry: good.filter((i) => busy.contains(i.message.id)).map((i) => i.handle),
+			},
+			Err(_) => {
+				do Logger.warn("billing gave no answer for \(good.length()) readings")
+				BatchResult { retry: good.map((i) => i.handle) }
+			},
+		}
+	}
+}

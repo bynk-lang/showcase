@@ -1,0 +1,106 @@
+---
+An order's progress, sent to the customer's page as it happens.
+
+The page opens an `EventSource`, which reads an HTTP answer made of small
+events. When the answer ends, the browser asks again by itself, and says which
+event it saw last. So each answer here is short: the steps the browser hasn't
+seen, and no more.
+---
+context kitchen.orders
+
+consumes bynk { SseEvent }
+
+--- An order number, such as `A-104`.
+type OrderId = String where Matches("[A-Z]-[0-9]{1,4}")
+
+type Stage = enum { Received, Cooking, Ready }
+
+--- One step in an order's life. `number` counts up from 1 within an order.
+type Step = {
+	number: Int,
+	stage: Stage,
+}
+
+---
+What a browser sends when it comes back. A first visit has no last event, and
+the browser sends whatever `id` we gave it, so it's text until it's checked.
+---
+type FeedHeaders = {
+	@name("last-event-id") lastEventId: Option[String],
+}
+
+--- The steps after number `seen`, oldest first.
+fn after(steps: List[Step], seen: Int) -> List[Step] {
+	steps.filter((s) => s.number > seen)
+}
+
+--- The last step a returning browser saw. Anything unreadable means "none".
+fn lastSeen(headers: FeedHeaders) -> Int {
+	headers.lastEventId.andThen((id) => Int.parse(id)).getOrElse(0)
+}
+
+---
+A step as the browser receives it. `event` is the name the page listens for,
+`id` is what the browser sends back when it asks again, and `retry` is how long
+it waits before it does.
+---
+fn toEvent(step: Step) -> SseEvent {
+	SseEvent {
+		data: Json.encode(step.stage),
+		event: Some("stage"),
+		id: Some("\(step.number)"),
+		retry: Some(2.seconds),
+	}
+}
+
+---
+One order. It keeps every step, because a browser that was away needs the ones
+it missed. Bynk doesn't keep a history of events for you.
+---
+agent Order {
+	key id: OrderId
+
+	store steps: Cell[List[Step]] = []
+
+	on call steps() -> Effect[List[Step]] {
+		steps
+	}
+
+	--- Records the next step, and returns its number.
+	on call advance(stage: Stage) -> Effect[Int] {
+		let _ <- steps.update((all) => all.append(Step { number: all.length() + 1, stage: stage }))
+		let all = steps
+		all.length()
+	}
+}
+
+service api from http {
+	--- The kitchen moves an order on.
+	on POST("/orders/:id/stage") (id: OrderId, body: Stage) -> Effect[HttpResult[Int]] by Visitor {
+		let number <- Order(id).advance(body)
+		Ok(number)
+	}
+
+	---
+	The customer's feed. `HttpResult[(), SseEvent]` says that a `Streaming`
+	answer here carries events, not plain text.
+
+	A browser keeps asking for ever unless it's told to stop, and `204` is how
+	HTTP says so. Once it has seen `Ready` there is nothing left to wait for.
+	---
+	on GET("/orders/:id/feed") (id: OrderId, headers: FeedHeaders)
+		-> Effect[HttpResult[(), SseEvent]]
+		by Visitor
+	{
+		let steps <- Order(id).steps()
+		let missed = after(steps, lastSeen(headers))
+		match steps.last() {
+			None => NotFound,
+			Some(latest) => if missed.isEmpty() && latest.stage == Ready {
+				NoContent
+			} else {
+				Streaming(Stream.of(missed.map(toEvent)))
+			},
+		}
+	}
+}

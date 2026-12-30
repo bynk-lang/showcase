@@ -1,0 +1,121 @@
+---
+The diary of a village hall. Members use a website, the kiosk in the hall
+sends a token, and passers-by just want to know whether the hall is free.
+
+All three read the same address. Each route names who may call it, and one
+`match` says what each of them gets.
+---
+context hall.diary
+
+--- A member's name, as they signed in with it.
+type MemberId = String where NonEmpty && MaxLength(40)
+
+--- A kiosk, named by the subject of its token.
+type KioskId = String where NonEmpty
+
+--- A day, such as `2027-03-14`.
+type Day = String where Matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+--- Someone using the website, recognised by the session cookie from signing in.
+actor Member { auth = SignedCookie(secret = "SESSION_KEY", ttl = 12.hours), identity = MemberId }
+
+--- A machine we gave a token to.
+actor Kiosk { auth = Bearer(secret = "KIOSK_JWT_SECRET"), identity = KioskId }
+
+type Booking = {
+	bookedBy: MemberId,
+	purpose: String,
+}
+
+type Purpose = String where NonEmpty && MaxLength(80)
+
+---
+What the diary shows for one day. A member sees whose booking it is, and
+everyone else sees only that the hall is taken.
+---
+type DayView =
+	| Free
+	| Taken
+	| Booked(booking: Booking)
+
+--- One day in the diary.
+agent DiaryDay {
+	key day: Day
+
+	store booking: Cell[Option[Booking]] = None
+
+	on call read() -> Effect[Option[Booking]] {
+		booking
+	}
+
+	--- Books the day if nobody has, and says whether it did.
+	on call book(wanted: Booking) -> Effect[Bool] {
+		match booking {
+			Some(_) => false,
+			None => {
+				booking := Some(wanted)
+				true
+			},
+		}
+	}
+}
+
+--- What someone who isn't a member may know about a day.
+fn publicView(booking: Option[Booking]) -> DayView {
+	match booking {
+		None => Free,
+		Some(_) => Taken,
+	}
+}
+
+service api from http {
+	---
+	One day, for anybody. The callers are tried in the order written, and the
+	first one whose credential checks out is bound to `who`. `Visitor` needs no
+	credential, so it has to come last: anything after it could never be reached.
+	---
+	on GET("/days/:day") (day: Day) -> Effect[HttpResult[DayView]] by who: Member | Visitor {
+		let booking <- DiaryDay(day).read()
+		match who {
+			Member(_) => match booking {
+				None => Ok(Free),
+				Some(b) => Ok(Booked(b)),
+			},
+			Visitor => Ok(publicView(booking)),
+		}
+	}
+
+	---
+	Books a day. A member books in their own name. The kiosk books for whoever
+	is standing at it, so its token has to say which member that is.
+
+	`Visitor` isn't in the list, so a caller with no credential gets a `401`
+	and this code never runs.
+	---
+	on POST("/days/:day") (day: Day, body: Purpose)
+		-> Effect[HttpResult[DayView]]
+		by who: Kiosk | Member
+	{
+		// Naming a second value beside the kiosk's id gives the claims of its
+		// token, which has been verified by now.
+		let member = match who {
+			Member(id) => Some(id),
+			Kiosk(_, claims) => claims.get("member").andThen((m) => MemberId.of(m).ok()),
+		}
+		match member {
+			None => Forbidden,
+			Some(id) => {
+				let wanted = Booking {
+					bookedBy: id,
+					purpose: body,
+				}
+				let booked <- DiaryDay(day).book(wanted)
+				if booked {
+					Created(Booked(wanted))
+				} else {
+					Conflict("the hall is already booked that day")
+				}
+			},
+		}
+	}
+}

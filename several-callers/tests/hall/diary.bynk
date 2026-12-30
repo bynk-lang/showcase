@@ -1,0 +1,58 @@
+---
+Who gets what, over the wire. `by` names the caller, and a member of a list is
+named the same way as an actor on its own.
+---
+suite hall.diary as system
+
+case "a member sees whose booking it is, and a visitor only that the hall is taken" {
+	let _ <- api.POST("/days/:day", "2027-03-14", "Choir practice") by Member("ada")
+	let member <- api.GET("/days/:day", "2027-03-14") by Member("grace")
+	let visitor <- api.GET("/days/:day", "2027-03-14") by Visitor
+	expect member is Ok(view)
+	expect view == Booked(Booking { bookedBy: "ada", purpose: "Choir practice" })
+	expect visitor is Ok(Taken)
+}
+
+case "both of them see a free day as free" {
+	let member <- api.GET("/days/:day", "2027-03-15") by Member("ada")
+	let visitor <- api.GET("/days/:day", "2027-03-15") by Visitor
+	expect member is Ok(Free)
+	expect visitor is Ok(Free)
+}
+
+case "the kiosk books for the member its token names" {
+	let r <- api.POST(
+		"/days/:day",
+		"2027-03-14",
+		"Whist drive"
+	) by Kiosk("hall-door", TokenClaims.of(["member: ada"]))
+	expect r is Created(view)
+	expect view == Booked(Booking { bookedBy: "ada", purpose: "Whist drive" })
+}
+
+case "a kiosk token that names no member books nothing" {
+	let r <- api.POST("/days/:day", "2027-03-14", "Whist drive") by Kiosk("hall-door")
+	expect r is Forbidden
+	let day <- api.GET("/days/:day", "2027-03-14") by Visitor
+	expect day is Ok(Free)
+}
+
+case "someone with no credential can't book" {
+	let r <- api.POST("/days/:day", "2027-03-14", "A party") by Nobody
+	expect r is Rejected(Unauthorized)
+}
+
+case "a forged token can't book" {
+	let r <- api.POST("/days/:day", "2027-03-14", "A party") by Forged(Kiosk)
+	expect r is Rejected(Unauthorized)
+}
+
+case "a day is booked once, whoever asks second" {
+	let _ <- api.POST("/days/:day", "2027-03-14", "Choir practice") by Member("ada")
+	let r <- api.POST(
+		"/days/:day",
+		"2027-03-14",
+		"Whist drive"
+	) by Kiosk("hall-door", TokenClaims.of(["member: grace"]))
+	expect r is Conflict(_)
+}

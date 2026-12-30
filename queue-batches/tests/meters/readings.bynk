@@ -1,0 +1,43 @@
+---
+A batch at a time. `billing.batch(…)` hands the consumer a whole delivery, and
+answers with the position of each message under what became of it.
+---
+suite meters.readings
+
+fn reading(id: String, wattHours: Int) -> Reading {
+	Reading {
+		id: id,
+		meter: "m-1",
+		wattHours: wattHours,
+	}
+}
+
+case "a batch is one request, and every reading is done with" {
+	stub Billing.submit(_) returns Ok([])
+	let r <- billing.batch([reading("a", 10), reading("b", 20), reading("c", 30)])
+	expect r.acked == [0, 1, 2]
+	expect r.retried == []
+	expect Billing.submit called once
+}
+
+case "only the reading billing couldn't take is sent again" {
+	stub Billing.submit(_) returns Ok(["b"])
+	let r <- billing.batch([reading("a", 10), reading("b", 20), reading("c", 30)])
+	expect r.acked == [0, 2]
+	expect r.retried == [1]
+}
+
+case "a reading that can never be right is dropped, not retried" {
+	stub Billing.submit(_) returns Ok([])
+	let r <- billing.batch([reading("a", 10), reading("b", -5)])
+	expect r.acked == [0, 1]
+	expect Billing.submit called once with readings == [reading("a", 10)]
+}
+
+case "when billing gives no answer, every good reading is tried again" {
+	stub Billing.submit(_) returns Err(Unreachable)
+	let r <- billing.batch([reading("a", 10), reading("b", -5), reading("c", 30)])
+	expect r.acked == [1]
+	expect r.retried == [0, 2]
+	expect Logger.warn called once
+}

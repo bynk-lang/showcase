@@ -1,0 +1,27 @@
+---
+Which notices go away by themselves. Cloudflare does the removing, so what
+there is to test is the time each write asks for.
+---
+suite status.notices
+
+consumes bynk.cloudflare { Kv }
+
+case "planned work asks to be taken down after four hours" {
+	stub Kv.putTtl(_, _, _) returns ()
+	let r <- api.PUT("/planned/:area/:id", "search", "reindex", "Results may be old") by Visitor
+	expect r is NoContent
+	expect Kv.putTtl called once with key == "notice:search:reindex" && ttl == 4.hours
+}
+
+case "an ordinary notice has no time limit" {
+	stub Kv.put(_, _) returns ()
+	let r <- api.PUT(
+		"/notices/:area/:id",
+		"payments",
+		"slow-refunds",
+		"Refunds are slow"
+	) by Visitor
+	expect r is NoContent
+	expect Kv.put called once
+	expect Kv.putTtl never called
+}

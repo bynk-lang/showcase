@@ -1,0 +1,77 @@
+---
+What a browser is sent. The route names `SseEvent`, so a case can collect the
+stream and read each event's fields.
+---
+suite kitchen.orders
+
+--- What a browser sends the first time it asks.
+const FirstVisit: FeedHeaders = FeedHeaders { lastEventId: None }
+
+case "a first visit is sent every step so far" {
+	let _ <- api.POST("/orders/:id/stage", "A-104", Received) by Visitor
+	let _ <- api.POST("/orders/:id/stage", "A-104", Cooking) by Visitor
+	let r <- api.GET("/orders/:id/feed", "A-104", FirstVisit) by Visitor
+	match r {
+		Streaming(s) => {
+			let events <- s.collect()
+			expect events.map(
+				(e) => e.data
+			) == ["{\"kind\":\"Received\"}", "{\"kind\":\"Cooking\"}"]
+			expect events.map((e) => e.id) == [Some("1"), Some("2")]
+		},
+		_ => expect false,
+	}
+}
+
+case "a browser that comes back is sent only what it missed" {
+	let _ <- api.POST("/orders/:id/stage", "A-104", Received) by Visitor
+	let _ <- api.POST("/orders/:id/stage", "A-104", Cooking) by Visitor
+	let _ <- api.POST("/orders/:id/stage", "A-104", Ready) by Visitor
+	let r <- api.GET("/orders/:id/feed", "A-104", FeedHeaders { lastEventId: Some("1") }) by Visitor
+	match r {
+		Streaming(s) => {
+			let events <- s.collect()
+			expect events.map((e) => e.id) == [Some("2"), Some("3")]
+		},
+		_ => expect false,
+	}
+}
+
+case "a browser that is up to date is sent nothing, and asks again" {
+	let _ <- api.POST("/orders/:id/stage", "A-104", Received) by Visitor
+	let r <- api.GET("/orders/:id/feed", "A-104", FeedHeaders { lastEventId: Some("1") }) by Visitor
+	match r {
+		Streaming(s) => {
+			let events <- s.collect()
+			expect events.isEmpty()
+		},
+		_ => expect false,
+	}
+}
+
+case "a browser that has seen Ready is told to stop asking" {
+	let _ <- api.POST("/orders/:id/stage", "A-104", Ready) by Visitor
+	let r <- api.GET("/orders/:id/feed", "A-104", FeedHeaders { lastEventId: Some("1") }) by Visitor
+	expect r is NoContent
+}
+
+case "an id we never sent counts as a first visit" {
+	let _ <- api.POST("/orders/:id/stage", "A-104", Received) by Visitor
+	let r <- api.GET(
+		"/orders/:id/feed",
+		"A-104",
+		FeedHeaders { lastEventId: Some("latest") }
+	) by Visitor
+	match r {
+		Streaming(s) => {
+			let events <- s.collect()
+			expect events.length() == 1
+		},
+		_ => expect false,
+	}
+}
+
+case "an order nobody placed has no feed" {
+	let r <- api.GET("/orders/:id/feed", "Z-1", FirstVisit) by Visitor
+	expect r is NotFound
+}
