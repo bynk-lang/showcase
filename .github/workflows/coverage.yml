@@ -1,0 +1,67 @@
+# Does every experimental feature in the pinned release have a project, or a
+# reason for having none? Runs when the pin or the list moves, and keeps one
+# issue open while something is missing. It never fails a pull request, so a new
+# feature can't hold up the move to a release.
+name: Feature coverage
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - BYNK_VERSION
+      - .github/coverage.toml
+      - .github/scripts/coverage.py
+      - .github/workflows/coverage.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: coverage
+
+jobs:
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the list with the pinned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Experimental features without a showcase project
+        run: |
+          version="$(cat BYNK_VERSION)"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/surface.txt" \
+            "https://raw.githubusercontent.com/bynk-lang/bynk/${version}/design/surface.txt"
+
+          status=0
+          python3 .github/scripts/coverage.py --surface "$RUNNER_TEMP/surface.txt" \
+            > "$RUNNER_TEMP/report.md" || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 \
+            --author "app/github-actions" --json number,title \
+            --jq "map(select(.title == \"$TITLE\"))[0].number // empty")"
+
+          if [ "$status" -eq 0 ]; then
+            echo "Every experimental feature in ${version} is accounted for."
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --repo "$GITHUB_REPOSITORY" \
+                --comment "Every experimental feature in ${version} is accounted for."
+            fi
+            exit 0
+          fi
+
+          printf '\n\nChecked against Bynk %s.\n' "$version" >> "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" \
+              --label enhancement --body-file "$RUNNER_TEMP/report.md"
+          fi

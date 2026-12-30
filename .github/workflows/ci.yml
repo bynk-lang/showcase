@@ -33,21 +33,35 @@ jobs:
       - name: bynk check at the workspace root
         run: bynk check .
 
+  # .github/coverage.toml says which project shows each experimental feature.
+  coverage:
+    name: Coverage list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The list matches the projects
+        run: python3 .github/scripts/coverage.py
+
   # One required status check for the ruleset: the per-project checks are a
   # matrix whose names change as projects come and go, so the ruleset
   # requires this job instead of each of them.
   ci-green:
     name: CI green
-    needs: [checks, workspace]
+    needs: [checks, workspace, coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Every project check, and the workspace root, passed
+      - name: Every project check, the workspace root and the coverage list passed
         env:
           RESULT: ${{ needs.checks.result }}
           WORKSPACE: ${{ needs.workspace.result }}
+          COVERAGE: ${{ needs.coverage.result }}
         run: |
           echo "Project checks: $RESULT"
           echo "Workspace root: $WORKSPACE"
-          [ "$RESULT" = success ] && [ "$WORKSPACE" = success ]
+          echo "Coverage list: $COVERAGE"
+          [ "$RESULT" = success ] && [ "$WORKSPACE" = success ] && [ "$COVERAGE" = success ]
