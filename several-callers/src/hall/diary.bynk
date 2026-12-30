@@ -22,12 +22,12 @@ actor Member { auth = SignedCookie(secret = "SESSION_KEY", ttl = 12.hours), iden
 --- A machine we gave a token to.
 actor Kiosk { auth = Bearer(secret = "KIOSK_JWT_SECRET"), identity = KioskId }
 
+type Purpose = String where NonEmpty && MaxLength(80)
+
 type Booking = {
 	bookedBy: MemberId,
-	purpose: String,
+	purpose: Purpose,
 }
-
-type Purpose = String where NonEmpty && MaxLength(80)
 
 ---
 What the diary shows for one day. A member sees whose booking it is, and

@@ -58,6 +58,20 @@ must match the code. Flag a README that has drifted from what the code does.
   and the book page to read, linked.
 - It doesn't overlap an existing project's idea; if it extends one, say how.
 
+- If it uses an experimental feature, it's listed for that feature in
+  `.github/coverage.toml`. CI checks the list against the projects.
+
+## A new language feature
+
+A new feature gets its example once the showcase has moved to the release that
+ships it, in a pull request of its own. The move doesn't wait for the example.
+The feature's proposal in `bynk-lang/bynk` names the project, and an issue here
+holds the work until then.
+
+`.github/coverage.toml` lists every experimental feature with the project that
+shows it, or the reason it has none. When a release brings one that isn't there,
+a workflow opens an issue.
+
 ## The pinned version
 
 `BYNK_VERSION` is moved by the org canary's pull request, once every project

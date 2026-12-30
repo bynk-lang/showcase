@@ -59,6 +59,10 @@ seconds to show. A stream that stays open between events needs a heartbeat, so
 that a proxy doesn't close it:
 [`.heartbeat(15.seconds)`](https://bynk-lang.org/reference/http/#heartbeats).
 
+To keep to one idea, anybody may move an order on here. In a real shop that route
+is for the kitchen, and
+[`actors-and-authorisation`](../actors-and-authorisation/) shows how to say so.
+
 ## Run it
 
 ```sh

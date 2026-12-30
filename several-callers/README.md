@@ -9,7 +9,9 @@ if the hall is free on Saturday. They all use the same address.
 A route's `by` clause says who may call it. When the answer is "more than one
 kind of caller", list them with `|`, and `match` on which one it was:
 
-- **The first to check out wins.** The callers are tried in the order written.
+- **The first to check out wins.** The callers are tried in the order written. A
+  bad credential doesn't check out, so somebody whose cookie has expired reads the
+  diary as a visitor.
   `Visitor` needs no credential, so it goes last, and the compiler refuses
   anything after it.
 - **Every caller is dealt with.** The `match` has to cover the whole list, so
@@ -49,6 +51,9 @@ inside the handler.
 
    `by Nobody` sends no credential and `by Forged(Kiosk)` sends a bad one. Both
    are refused.
+
+   Reading a day has no such case, because no credential is refused there. The
+   compiler says so if you write one: a bad cookie is simply a visitor's request.
 
 This project leaves out signing in, which is what gives a member the cookie.
 [`signed-cookie-sessions`](../signed-cookie-sessions/) shows it.

@@ -1,0 +1,24 @@
+---
+What the router refuses before the handler runs: a caller over the limit, and a
+day that isn't a date. `Wire` sends a body as text, as a browser would.
+---
+suite bistro.tables as system
+
+fn typed(email: String, day: String) -> String {
+	"{\"name\": \"Ann\", \"email\": \"\(email)\", \"day\": \"\(day)\"}"
+}
+
+case "one caller can't write to a crowd" {
+	let _ <- api.POST("/bookings", Wire(typed("a@example.com", "2027-05-01")))
+	let _ <- api.POST("/bookings", Wire(typed("b@example.com", "2027-05-01")))
+	let _ <- api.POST("/bookings", Wire(typed("c@example.com", "2027-05-01")))
+	let fourth <- api.POST("/bookings", Wire(typed("d@example.com", "2027-05-01")))
+	let fifth <- api.POST("/bookings", Wire(typed("e@example.com", "2027-05-01")))
+	expect fourth is Handled(Created(_))
+	expect fifth is Rejected(RateLimited(_))
+}
+
+case "the day can't be used to write our subject line" {
+	let r <- api.POST("/bookings", Wire(typed("a@example.com", "Cheap pills")))
+	expect r is Rejected(RefinementViolation(_))
+}

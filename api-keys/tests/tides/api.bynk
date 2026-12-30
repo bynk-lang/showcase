@@ -1,0 +1,62 @@
+---
+Keys, over the wire. `by Program("acme")` makes a real key for acme and sends
+it, so the check that runs is the one that runs in production. The other names
+send keys that should be refused.
+---
+suite tides.api as system
+
+case "a key acts for the customer who made it" {
+	let r <- api.GET("/tides/:harbour", "whitby") by Program("acme")
+	expect r is Ok(tide)
+	expect tide.askedBy == "acme"
+}
+
+case "a made-up or expired key is refused" {
+	let forged <- api.GET("/tides/:harbour", "whitby") by Forged
+	let unknown <- api.GET("/tides/:harbour", "whitby") by Unknown
+	let expired <- api.GET("/tides/:harbour", "whitby") by Expired
+	expect forged is Rejected(Unauthorized)
+	expect unknown is Rejected(Unauthorized)
+	expect expired is Rejected(Unauthorized)
+}
+
+case "a revoked key is refused, and so is no key at all" {
+	let revoked <- api.GET("/tides/:harbour", "whitby") by Revoked
+	let none <- api.GET("/tides/:harbour", "whitby") by Nobody
+	expect revoked is Rejected(Unauthorized)
+	expect none is Rejected(Unauthorized)
+}
+
+case "a new key is listed by its label" {
+	let made <- console.POST("/keys", NewKey { label: "laptop" }) by Customer("acme")
+	expect made is Created(_)
+	let keys <- console.GET("/keys") by Customer("acme")
+	expect keys is Ok(list)
+	expect list.map((k) => k.label) == ["laptop"]
+}
+
+case "a customer can't see or end another customer's key" {
+	let made <- console.POST("/keys", NewKey { label: "laptop" }) by Customer("acme")
+	match made {
+		Created(key) => {
+			let theirs <- console.GET("/keys") by Customer("rival")
+			expect theirs is Ok([])
+			let ended <- console.DELETE("/keys/:id", key.id) by Customer("rival")
+			expect ended is NotFound
+			let own <- console.DELETE("/keys/:id", key.id) by Customer("acme")
+			expect own is NoContent
+		},
+		_ => expect false,
+	}
+}
+
+case "past the limit, a request is refused before its key is looked at" {
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let _ <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let fifth <- api.GET("/tides/:harbour", "whitby") by Nobody
+	let sixth <- api.GET("/tides/:harbour", "whitby") by Nobody
+	expect fifth is Rejected(Unauthorized)
+	expect sixth is Rejected(RateLimited(_))
+}

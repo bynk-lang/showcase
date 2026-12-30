@@ -1,0 +1,27 @@
+---
+There is no edge in a test, so every request reaches the handler. What a test
+can check is what the edge is told.
+---
+suite trams.timetables
+
+case "a new timetable takes the old copies of that line away" {
+	let r <- api.PUT("/timetables/:line", "red", "Every ten minutes") by Visitor
+	expect r is Ok("published")
+	expect Edge.purge called once with prefixes == ["/timetables/red"]
+	let read <- api.GET("/timetables/:line", "red") by Visitor
+	expect read is Ok("Every ten minutes")
+}
+
+case "a refused purge is reported, and the timetable is still published" {
+	stub Edge.purge(_) returns false
+	let r <- api.PUT("/timetables/:line", "red", "Every ten minutes") by Visitor
+	expect r is Accepted(_)
+	let read <- api.GET("/timetables/:line", "red") by Visitor
+	expect read is Ok("Every ten minutes")
+}
+
+case "reading a timetable purges nothing" {
+	let r <- api.GET("/timetables/:line", "sea") by Visitor
+	expect r is NotFound
+	expect Edge.purge never called
+}

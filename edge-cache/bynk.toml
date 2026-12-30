@@ -1,0 +1,7 @@
+[project]
+name = "edge-cache"
+version = "0.1.0"
+
+# `EdgeCache` is still experimental.
+[unstable]
+allow = ["bynk.cloudflare.EdgeCache"]

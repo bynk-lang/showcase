@@ -1,0 +1,48 @@
+---
+Under test, nothing is sent. The mailer is a double that keeps every message,
+and a stub makes it refuse one.
+---
+suite bistro.tables
+
+consumes bynk { Random }
+consumes bynk.cloudflare { EmailError }
+
+fn booking() -> Booking {
+	Booking {
+		name: "Ann",
+		email: "ann@example.com",
+		day: "2027-05-01",
+	}
+}
+
+case "a booking is confirmed by email" {
+	let r <- api.POST("/bookings", booking()) by Visitor
+	expect r is Created(Confirmation { emailed: true, .. })
+	expect Mail.send called once
+	expect Mail.send called with message.to == ["ann@example.com"]
+	expect Mail.send called with message.subject == "Your table on 2027-05-01"
+}
+
+case "the email says what the guest needs" {
+	let reference <- Random.uuid()
+	let text = confirming(reference, booking()).text.getOrElse("")
+	expect text.contains("\(reference)")
+	expect text.contains("Ann")
+}
+
+case "an email that can't be sent doesn't lose the table" {
+	stub Mail.send(_) returns Err(DailyLimit)
+	let r <- api.POST("/bookings", booking()) by Visitor
+	expect r is Created(told)
+	expect !told.emailed
+	let kept <- Table(told.reference).read()
+	expect kept is Some(_)
+	expect Logger.warn called once
+}
+
+case "nobody's inbox can be filled" {
+	stub PerGuest.allow(_) returns false
+	let r <- api.POST("/bookings", booking()) by Visitor
+	expect r is TooManyRequests(_)
+	expect Mail.send never called
+}

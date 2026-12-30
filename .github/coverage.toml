@@ -1,0 +1,71 @@
+# Which project shows each experimental feature.
+#
+# The names are the ones a project lists under `[unstable] allow`, and the full
+# list for a release is `design/surface.txt` in bynk-lang/bynk. When a new
+# release adds one, `.github/workflows/coverage.yml` opens an issue until it has
+# a line here.
+#
+# `.github/scripts/coverage.py` checks this file against the projects.
+
+# The project or projects that show the feature.
+[projects]
+"bynk.actor.ApiKey" = ["api-keys"]
+"bynk.actor.envelope" = ["route-webhooks"]
+"bynk.cloudflare.EdgeCache" = ["edge-cache"]
+"bynk.cloudflare.Email" = ["send-email"]
+"bynk.cloudflare.Postgres" = ["postgres"]
+"bynk.cloudflare.Queue" = ["queues"]
+"bynk.cloudflare.R2" = ["files-in-r2", "stream-an-upload"]
+"bynk.cloudflare.RateLimit" = ["api-keys", "rate-limiting", "send-email"]
+"bynk.crypto" = ["verify-webhooks"]
+"bynk.email" = ["inbound-email"]
+"bynk.given.agents" = ["share-a-step"]
+"bynk.html.typed" = ["typed-html"]
+"bynk.sql.typed" = ["typed-sql"]
+
+# Wanted, but not written yet.
+[later]
+"bynk.Logger.log" = "structured log lines"
+"bynk.String.normalise" = "a small addition to `regular-expressions`, or a project on comparing names"
+"bynk.cloudflare.Ai" = "asking a model, with the answer checked by a type"
+"bynk.cloudflare.Kv.getBytes" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.getValue" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.getWith" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.listPage" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.putBytes" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.putValue" = "an addition to `key-value-store`"
+"bynk.cloudflare.Kv.putWith" = "an addition to `key-value-store`"
+"bynk.cloudflare.Service" = "calling a Worker that isn't written in Bynk"
+"bynk.given.parameters" = "a library step that takes a capability"
+"bynk.html.rewriter" = "changing a page as it passes through"
+"bynk.http.rest" = "serving files by path"
+"bynk.tail" = "reading other Workers' errors"
+
+# No project, and why.
+[none]
+"bynk.Fetch.receiveBytes" = "a variation on `Fetch.send`, which `capabilities-and-providers` shows"
+"bynk.Fetch.receiveStream" = "a variation on `Fetch.send`, which `capabilities-and-providers` shows"
+"bynk.Fetch.sendBytes" = "a variation on `Fetch.send`, which `capabilities-and-providers` shows"
+"bynk.Fetch.sendStream" = "a variation on `Fetch.send`, which `capabilities-and-providers` shows"
+"bynk.Fetch.sendWith" = "a variation on `Fetch.send`, which `capabilities-and-providers` shows"
+"bynk.Forwarded" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.InboundRequest" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.PassThrough" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.RequestHeaders.entries" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.Upstream" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.UpstreamError" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.UpstreamRequest" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.http.ANY" = "for putting a proxy in front of an existing service, which no small project has"
+"bynk.cloudflare.AiSearch" = "needs an index set up in Cloudflare first"
+"bynk.cloudflare.Analytics" = "its results can only be read from a deployed Worker"
+"bynk.cloudflare.AnalyticsSql" = "its results can only be read from a deployed Worker"
+"bynk.cloudflare.Container" = "needs a container image"
+"bynk.cloudflare.Images" = "needs image files to work on"
+"bynk.cloudflare.MtlsCertificate" = "needs a certificate and a server that asks for one"
+"bynk.cloudflare.MySql" = "the same shape as `postgres`"
+"bynk.cloudflare.RequestCf" = "one record, read from a request"
+"bynk.cloudflare.StoredSecret" = "used like `Secrets`; the difference is in the account's settings"
+"bynk.cloudflare.Tcp" = "needs a server to talk to"
+"bynk.cloudflare.Vectorize" = "needs an index set up in Cloudflare first"
+"bynk.cloudflare.Version" = "one record, read from the deployed Worker"
+"bynk.testing" = "for testing a library, not an app"

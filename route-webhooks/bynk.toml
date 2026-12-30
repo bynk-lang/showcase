@@ -1,0 +1,7 @@
+[project]
+name = "route-webhooks"
+version = "0.1.0"
+
+# Typed webhook headers, and choosing a handler by them, are still experimental.
+[unstable]
+allow = ["bynk.actor.envelope"]

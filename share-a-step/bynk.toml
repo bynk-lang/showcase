@@ -1,0 +1,7 @@
+[project]
+name = "share-a-step"
+version = "0.1.0"
+
+# Naming an agent in a function's `given` is still experimental.
+[unstable]
+allow = ["bynk.given.agents"]

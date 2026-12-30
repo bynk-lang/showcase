@@ -41,3 +41,9 @@ case "when billing gives no answer, every good reading is tried again" {
 	expect r.retried == [0, 2]
 	expect Logger.warn called once
 }
+
+case "a batch with nothing worth sending sends nothing" {
+	let r <- billing.batch([reading("a", -5)])
+	expect r.acked == [0]
+	expect Billing.submit never called
+}

@@ -1,0 +1,91 @@
+---
+Tide times, sold to other people's programs. A customer signs in to a console,
+makes a key, and puts it in their code. The key is then all their program needs.
+
+Making, storing, checking and revoking keys is easy to get slightly wrong, so
+none of it is written here. The `ApiKey` scheme does it. What's left is who may
+have a key, and what a key may do.
+---
+context tides.api
+
+consumes bynk { Clock, ApiKeyId, ApiKeyInfo, ApiKeyLabel, ApiKeySecret }
+consumes bynk.cloudflare { RateLimit }
+
+type CustomerId = String where NonEmpty && MaxLength(64)
+
+--- A harbour, such as `whitby`.
+type Harbour = String where Matches("[a-z]{2,30}")
+
+type NewKey = {
+	label: ApiKeyLabel,
+}
+
+--- A person at the console.
+actor Customer { auth = Bearer(secret = "CONSOLE_JWT_SECRET"), identity = CustomerId }
+
+---
+A customer's program. `secret` names the variable that holds the pepper, which
+is mixed into every stored hash. It isn't a key. With a `ttl`, a key somebody
+forgot about stops working by itself.
+---
+actor Program {
+	auth = ApiKey(
+		secret = "PROGRAM_KEY_PEPPER",
+		prefix = "tides",
+		ttl = 90.days
+	),
+	identity = CustomerId
+}
+
+---
+Asked before a key is looked at. Anyone can invent something that looks like a
+key, and checking one costs a request to the key store. Five in ten seconds is
+low, so that a test can reach it.
+---
+capability PerAddress = RateLimit @limit(5) @period(10.seconds)
+
+service console from http {
+	--- Makes a key. This answer is the only time anybody sees it.
+	@rateLimit(PerAddress, key: clientIp)
+	on POST("/keys") (body: NewKey) -> Effect[HttpResult[ApiKeySecret]] by c: Customer given Clock {
+		let made <- Program.mint(c.identity, body.label)
+		match made {
+			Ok(key) => Created(key),
+			Err(_) => Conflict("you already have as many keys as an account can hold"),
+		}
+	}
+
+	--- A customer's keys: the labels, ids and dates, never the keys themselves.
+	@rateLimit(PerAddress, key: clientIp)
+	on GET("/keys") () -> Effect[HttpResult[List[ApiKeyInfo]]] by c: Customer given Clock {
+		let keys <- Program.list(c.identity)
+		Ok(keys)
+	}
+
+	---
+	Ends a key. It takes the customer as well as the key's id, so nobody can end
+	somebody else's.
+	---
+	@rateLimit(PerAddress, key: clientIp)
+	on DELETE("/keys/:id") (id: ApiKeyId) -> Effect[HttpResult[()]] by c: Customer {
+		let ended <- Program.revoke(c.identity, id)
+		if ended { NoContent } else { NotFound }
+	}
+}
+
+type Tide = {
+	harbour: Harbour,
+	highAt: String,
+	askedBy: CustomerId,
+}
+
+service api from http {
+	---
+	What a key is for. `p.identity` is the customer who made it. A sign-in to the
+	console doesn't work here, and a key doesn't work there.
+	---
+	@rateLimit(PerAddress, key: clientIp)
+	on GET("/tides/:harbour") (harbour: Harbour) -> Effect[HttpResult[Tide]] by p: Program {
+		Ok(Tide { harbour: harbour, highAt: "06:40", askedBy: p.identity })
+	}
+}

@@ -1,0 +1,44 @@
+---
+The real provider, against a stubbed network: what billing is sent, and what we
+make of its answers.
+---
+suite meters.readings
+
+consumes bynk { Fetch, Response, Secret, Secrets }
+
+fn oneReading() -> List[Reading] {
+	[Reading { id: "a", meter: "m-1", wattHours: 10 }]
+}
+
+fn answer(status: Int, body: String) -> Response {
+	Response {
+		status: status,
+		headers: Map.empty(),
+		body: body,
+	}
+}
+
+case "billing's list of busy readings comes back" {
+	stub Secrets.get("BILLING_URL") returns Some(Secret.of("https://billing.test"))
+	stub Secrets.get("BILLING_TOKEN") returns Some(Secret.of("t0ken"))
+	stub Fetch.send(_) returns Ok(answer(200, "{\"busy\": [\"a\"]}"))
+	let r <- billing.batch(oneReading())
+	expect r.retried == [0]
+	expect Fetch.send called once with req.url == "https://billing.test/readings"
+	expect Fetch.send called with req.authorization is Some(_)
+}
+
+case "an error from billing means trying again" {
+	stub Secrets.get(_) returns Some(Secret.of("https://billing.test"))
+	stub Fetch.send(_) returns Ok(answer(500, "oops"))
+	let r <- billing.batch(oneReading())
+	expect r.retried == [0]
+}
+
+case "without a token nothing is sent, and nothing is lost" {
+	stub Secrets.get("BILLING_URL") returns Some(Secret.of("https://billing.test"))
+	stub Secrets.get("BILLING_TOKEN") returns None
+	let r <- billing.batch(oneReading())
+	expect r.retried == [0]
+	expect Fetch.send never called
+}

@@ -1,0 +1,71 @@
+---
+Tram timetables. Thousands of people look at them, and they change a few times
+a year. Cloudflare can answer nearly all of those requests by itself, without
+running this Worker, as long as it's told when a timetable changes.
+---
+context trams.timetables
+
+consumes bynk.cloudflare { EdgeCache }
+
+--- Declaring this turns the cache on for the whole context.
+capability Edge = EdgeCache
+
+---
+A line's code: three letters, such as `red`. The fixed length matters below,
+because a purge takes away everything that starts with a path.
+---
+type LineCode = String where Matches("[a-z]{3}")
+
+type Timetable = String where NonEmpty
+
+agent Line {
+	key code: LineCode
+
+	store timetable: Cell[String] = ""
+
+	on call publish(text: String) -> Effect[()] {
+		timetable := text
+	}
+
+	on call read() -> Effect[String] {
+		timetable
+	}
+}
+
+fn pathOf(line: LineCode) -> String {
+	"/timetables/\(line)"
+}
+
+service api from http {
+	---
+	`scope: public` says that everybody gets the same answer, which is what lets
+	Cloudflare give one person's copy to the next. Only an answer with a timetable
+	in it is kept, so a line that isn't there yet can appear at once.
+	---
+	@cache(maxAge: 7.days, scope: public)
+	on GET("/timetables/:line") (line: LineCode) -> Effect[HttpResult[String]] by Visitor {
+		let text <- Line(line).read()
+		if text.isEmpty() { NotFound } else { Ok(text) }
+	}
+
+	---
+	Publishes a timetable and takes the old copies away.
+
+	A purge can be refused, because Cloudflare limits how many there are. The new
+	timetable is saved by then, so the answer says what's still to do instead of
+	pretending that everything failed.
+	---
+	on PUT("/timetables/:line") (line: LineCode, body: Timetable)
+		-> Effect[HttpResult[String]]
+		by Visitor
+		given Edge
+	{
+		let _ <- Line(line).publish(body)
+		let purged <- Edge.purge([pathOf(line)])
+		if purged {
+			Ok("published")
+		} else {
+			Accepted("published, but old copies may be seen until this is sent again")
+		}
+	}
+}

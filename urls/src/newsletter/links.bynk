@@ -1,0 +1,54 @@
+---
+Links for a newsletter: take the tracking off the ones we were given, and build
+our own.
+
+An address is easy to get nearly right as text. `bynk.url` takes one apart into
+a record and puts it back together, with every character escaped where it needs
+to be.
+---
+commons newsletter.links
+
+uses bynk.url
+
+--- Whether a parameter is there to follow the reader about.
+fn isTracking(name: String) -> Bool {
+	name.startsWith("utm_") || ["fbclid", "gclid"].contains(name)
+}
+
+---
+`link` without its tracking parameters. Text that isn't a web address comes
+back as it was.
+
+Cutting pieces out of the text would have to deal with `?`, `&` and escapes.
+Here the query is a list, so this is a `filter`.
+---
+fn withoutTracking(link: String) -> String {
+	match parse(link) {
+		None => link,
+		Some(u) => format(Url { ...u, query: u.query.filter((p) => !isTracking(p.name)) }),
+	}
+}
+
+---
+A link to our search page. The reader's words can hold anything, a `&` or an
+`é` included, and `withParam` keeps them inside the one parameter.
+---
+fn searchLink(site: Url, words: String) -> String {
+	format(withParam(Url { ...site, path: "/search" }, "q", words))
+}
+
+---
+A link to a topic's page. A path is kept as written, so a name that goes into
+one is escaped first. Without that, `R&D/Labs` would be two segments.
+---
+fn topicLink(site: Url, topic: String) -> String {
+	format(Url { ...site, path: "/topics/\(topic.percentEncode())" })
+}
+
+--- The topic a link points at, or `None` if it isn't a topic link.
+fn topicOf(link: String) -> Option[String] {
+	match parse(link).map((u) => segments(u)) {
+		Some(["topics", topic]) => Some(topic),
+		_ => None,
+	}
+}

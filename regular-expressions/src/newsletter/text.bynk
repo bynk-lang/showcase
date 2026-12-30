@@ -1,0 +1,68 @@
+---
+Reading a newsletter's text before it goes out: which issue it is, which links
+are in it, and how it looks as one line in an inbox.
+
+Each function uses the method that says what it wants: every match, the first
+match by name, the pieces in between, or the text with the matches replaced.
+---
+commons newsletter.text
+
+---
+Every web address in `text`, in order.
+
+The pattern is checked when the program compiles. A missing bracket is a build
+error, and so is a pattern that a long input could make very slow. The `r`
+before the quote means a backslash is just a backslash.
+
+The last character can't be punctuation, or a sentence's full stop would
+become part of the link.
+---
+fn linksIn(text: String) -> List[String] {
+	text.findAllRegex(r"https?://[^\s<>()]*[^\s<>().,;:!?]").filterMap((groups) => groups
+		.first()
+		.getOrElse(None))
+}
+
+--- What an issue's heading says, such as `Issue 12: Spring`.
+type Heading = {
+	issue: Int,
+	title: String,
+}
+
+---
+Reads a heading. The groups have names, so adding one to the pattern later
+doesn't change what the others mean.
+
+The title starts with `\S` because `\s*(?<title>.+)` is refused: both parts could
+match the same spaces, and a line of nothing but spaces would take far too long.
+---
+fn heading(line: String) -> Option[Heading] {
+	match line.findRegexNamed(r"(?i)^issue\s+(?<issue>\d+):\s*(?<title>\S.*)$") {
+		None => None,
+		Some(found) => named(found, "issue").andThen((n) => Int.parse(n)).map((issue) => Heading {
+			issue: issue,
+			title: named(found, "title").getOrElse(""),
+		}),
+	}
+}
+
+---
+One named group. The outer `Option` asks whether the pattern has the group, and
+the inner one whether the group took part in the match.
+---
+fn named(found: Map[String, Option[String]], name: String) -> Option[String] {
+	found.get(name).getOrElse(None)
+}
+
+---
+Tags as somebody typed them, `spring ,bulbs;  soil`, as a list. What isn't a
+word is left out: `matchesRegex` has to match all of a tag, not a part of it.
+---
+fn tags(typed: String) -> List[String] {
+	typed.splitRegex(r"\s*[,;]\s*").map((t) => t.trim()).filter((t) => t.matchesRegex("[a-z]+"))
+}
+
+--- Runs of spaces and line breaks become one space, for the preview line.
+fn preview(text: String) -> String {
+	text.replaceRegex(r"\s+", " ").trim()
+}
