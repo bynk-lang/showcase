@@ -1,0 +1,29 @@
+---
+What a payment provider sends. Its JSON was designed by somebody else: the key
+that says what happened is `type`, the names have dots and underscores in them,
+and none of that has to reach the rest of the program.
+---
+commons intake.payments
+
+type Pence = Int where Positive
+
+---
+`@discriminator` names the key that says which variant this is, and `@name`
+says how the provider spells a variant or a field.
+---
+@discriminator("type")
+type PaymentEvent =
+	| @name("payment.succeeded") Paid(@name("amount_pence") pence: Pence)
+	| @name("payment.failed") Failed(reason: String)
+
+fn read(raw: String) -> Result[PaymentEvent, DecodeError] {
+	Json.decode[PaymentEvent](raw)
+}
+
+--- From here on it's an ordinary sum, in our own words.
+fn summary(event: PaymentEvent) -> String {
+	match event {
+		Paid(pence) => "paid \(pence)p",
+		Failed(reason) => "not paid: \(reason)",
+	}
+}

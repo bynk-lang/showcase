@@ -1,6 +1,6 @@
 context shop.product
 
-consumes bynk { TimedOut }
+consumes bynk { TimedOut, ParOptions }
 
 --- How many of a product are on the shelf.
 capability Stock {
@@ -25,6 +25,15 @@ How long the page waits for a delivery estimate. The estimate is a nicety, so
 the page renders without it rather than hang on a slow courier.
 ---
 const EstimateBudget: Duration = 2.seconds
+
+---
+How many products of a basket are priced at once. A basket can hold a hundred
+products, and the mirrors shouldn't get two hundred requests in one go.
+---
+const PricedAtOnce: Int = 4
+
+--- How long a customer waits for a basket's prices.
+const BasketBudget: Duration = 2.seconds
 
 ---
 Ask both mirrors and take the first to answer. Prices are read-only, so doing
@@ -62,5 +71,21 @@ service page {
 		}
 		let shelf = if stock > 0 { "\(stock) in stock" } else { "out of stock" }
 		Effect.pure("£\(price), \(shelf), \(delivery)")
+	}
+}
+
+service basket {
+	---
+	What each product in a basket costs, or `None` if that takes too long.
+
+	The prices are looked up side by side, `PricedAtOnce` at a time: when one
+	finishes, the next one starts. They come back in the basket's order,
+	whichever finished first.
+	---
+	on call(skus: List[Int]) -> Effect[Option[List[Int]]] by Caller given Prices {
+		let r <- skus.parTraverseWith((sku) => fastestPrice(sku), ParOptions {
+			limit: PricedAtOnce,
+		}).within(BasketBudget)
+		r.ok()
 	}
 }

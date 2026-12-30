@@ -4,7 +4,7 @@ Tests written in Bynk itself. A box office places seat holds that lapse after
 fifteen minutes. The code under test is deliberately tiny. The two suites are
 the point: one tests a commons, the other drives a context's HTTP handlers with
 the platform's `Clock` and `Kv` replaced by deterministic doubles, a `stub` that
-moves time on, fixtures read from files, and fabricated values for refined
+moves time on, fixtures read from files, a snapshot of a whole value, and fabricated values for refined
 types.
 
 ## The idea
@@ -76,6 +76,18 @@ grow logic of its own.
    stub Clock.now() returns each [Instant.fromEpochMillis(0), Instant.fromEpochMillis(0) + 15.minutes]
    ```
 
+   One case checks a whole hold against a **snapshot**, instead of naming each
+   field:
+
+   ```bynk
+   expect hold matches snapshot "new hold"
+   ```
+
+   The expected value is in [`snapshots/`](snapshots/).
+   `bynk test --update-snapshots` writes it, and you review it like code. A
+   plain `bynk test` never writes one, so a missing or changed snapshot fails. That's
+   worth it for a value with many fields. For one or two, `==` says more.
+
    Finally, `stub Kv.get(_) fails` injects a fault, and
    `expect … faults` claims it.
 
@@ -101,6 +113,7 @@ curl localhost:8787/holds/H-0042
 - [Testing reference](https://bynk-lang.org/book/reference/testing/), including
   [platform capabilities under test](https://bynk-lang.org/book/reference/testing/#platform-doubles)
 - [Test fixtures](https://bynk-lang.org/book/reference/fixtures/)
+- [Snapshots](https://bynk-lang.org/reference/testing/#snapshots)
 - [`@example`: a value for a pattern](https://bynk-lang.org/book/reference/testing/#val-example)
 - Showcase: [`capabilities-and-providers`](../capabilities-and-providers/) for
   the seams a test double plugs into, and

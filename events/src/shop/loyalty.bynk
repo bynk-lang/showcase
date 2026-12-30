@@ -61,6 +61,13 @@ checkout that timed out. Both carry the same `orderId`, so `award` dedups on
 that rather than on the envelope's `eventId`, which only catches the first.
 ---
 service AwardPoints from Events(OrderPlaced { region: Region.Domestic, .. }) {
+	// Points matter to customers, so a fault is tried for longer than the usual
+	// three times. The wait is `retryDelay` times the number of attempts so far.
+	delivery {
+		retries: 8,
+		retryDelay: 30.seconds,
+	}
+
 	on event(e: OrderPlaced) -> Effect[()] {
 		Points(e.customer).award(e.orderId, e.totalPence / PencePerPoint)
 	}

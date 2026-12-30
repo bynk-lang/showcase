@@ -77,3 +77,19 @@ case "when both price mirrors fail, the page faults" {
 	stub Couriers.estimate(_) returns 2
 	expect page.call(7) faults
 }
+
+case "a basket's prices come back in its own order" {
+	stub Prices.get(_, 1) returns 10 after 1500.milliseconds
+	stub Prices.get(_, 2) returns 20
+	stub Prices.get(_, 3) returns 30 after 1.second
+	let r <- basket.call([1, 2, 3])
+	expect r == Some([10, 20, 30])
+}
+
+case "four lookups run at once, so eight fit in two seconds and nine don't" {
+	stub Prices.get(_, _) returns 5 after 1.second
+	let eight <- basket.call([1, 2, 3, 4, 5, 6, 7, 8])
+	expect eight is Some(_)
+	let nine <- basket.call([1, 2, 3, 4, 5, 6, 7, 8, 9])
+	expect nine is None
+}

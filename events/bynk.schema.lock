@@ -1,0 +1,163 @@
+version = 2
+
+[events."shop.orders.OrderPlaced"]
+schema = 2
+
+[[events."shop.orders.OrderPlaced".fields]]
+name = "channel"
+type = "Channel"
+default = true
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "channel"
+type = "|"
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "channel|App"
+type = "variant"
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "channel|Phone"
+type = "variant"
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "channel|Web"
+type = "variant"
+
+[[events."shop.orders.OrderPlaced".fields]]
+name = "customer"
+type = "String"
+default = false
+
+[[events."shop.orders.OrderPlaced".fields]]
+name = "orderId"
+type = "String"
+default = false
+
+[[events."shop.orders.OrderPlaced".fields]]
+name = "region"
+type = "Region"
+default = false
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "region"
+type = "|"
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "region|Domestic"
+type = "variant"
+
+[[events."shop.orders.OrderPlaced".fields.paths]]
+path = "region|International"
+type = "variant"
+
+[[events."shop.orders.OrderPlaced".fields]]
+name = "totalPence"
+type = "Int"
+default = false
+
+[agents."shop.channels.ChannelCount"]
+version = 1
+floor = 1
+
+[[agents."shop.channels.ChannelCount".shapes]]
+version = 1
+additive = false
+
+[[agents."shop.channels.ChannelCount".shapes.fields]]
+name = "counted"
+kind = "Cache"
+type = "String, ()"
+refinement = "String, ()"
+
+[[agents."shop.channels.ChannelCount".shapes.fields.paths]]
+path = "counted#0"
+type = "String"
+
+[[agents."shop.channels.ChannelCount".shapes.fields.paths]]
+path = "counted#1"
+type = "()"
+
+[[agents."shop.channels.ChannelCount".shapes.fields]]
+name = "orders"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."shop.channels.ChannelCount".shapes.fields.paths]]
+path = "orders"
+type = "Int"
+
+[agents."shop.loyalty.Points"]
+version = 1
+floor = 1
+
+[[agents."shop.loyalty.Points".shapes]]
+version = 1
+additive = false
+
+[[agents."shop.loyalty.Points".shapes.fields]]
+name = "awarded"
+kind = "Cache"
+type = "String, ()"
+refinement = "String, ()"
+
+[[agents."shop.loyalty.Points".shapes.fields.paths]]
+path = "awarded#0"
+type = "String"
+
+[[agents."shop.loyalty.Points".shapes.fields.paths]]
+path = "awarded#1"
+type = "()"
+
+[[agents."shop.loyalty.Points".shapes.fields]]
+name = "balance"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."shop.loyalty.Points".shapes.fields.paths]]
+path = "balance"
+type = "Int"
+
+[agents."shop.sales.Takings"]
+version = 1
+floor = 1
+
+[[agents."shop.sales.Takings".shapes]]
+version = 1
+additive = false
+
+[[agents."shop.sales.Takings".shapes.fields]]
+name = "counted"
+kind = "Cache"
+type = "String, ()"
+refinement = "String, ()"
+
+[[agents."shop.sales.Takings".shapes.fields.paths]]
+path = "counted#0"
+type = "String"
+
+[[agents."shop.sales.Takings".shapes.fields.paths]]
+path = "counted#1"
+type = "()"
+
+[[agents."shop.sales.Takings".shapes.fields]]
+name = "orders"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."shop.sales.Takings".shapes.fields.paths]]
+path = "orders"
+type = "Int"
+
+[[agents."shop.sales.Takings".shapes.fields]]
+name = "pence"
+kind = "Cell"
+type = "Int"
+refinement = "Int"
+
+[[agents."shop.sales.Takings".shapes.fields.paths]]
+path = "pence"
+type = "Int"

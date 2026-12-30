@@ -61,6 +61,73 @@ case "queries filter, sort, aggregate and group the catalogue" {
 	]
 }
 
+case "a join pairs products with keepers, and a left join keeps the rest" {
+	do Stockroom("a").shelve(cola())
+	do Stockroom("a").shelve(oats())
+	let _ <- Stockroom("a").assign(Keeper { aisle: "drinks", name: "Ann" })
+	// Nobody looks after breakfast, so the oats have nobody to ask.
+	let list <- Stockroom("a").toReorder(5)
+	expect list == [Reorder { sku: "cola", keeper: "Ann" }]
+	let all <- Stockroom("a").placed()
+	expect all == [
+		Placed {
+			sku: "cola",
+			keeper: Some("Ann"),
+		},
+		Placed {
+			sku: "oats",
+			keeper: None,
+		},
+	]
+}
+
+case "nobody looks after two aisles" {
+	let first <- Stockroom("a").assign(Keeper { aisle: "drinks", name: "Ann" })
+	let second <- Stockroom("a").assign(Keeper { aisle: "breakfast", name: "Ann" })
+	let again <- Stockroom("a").assign(Keeper { aisle: "drinks", name: "Ann" })
+	expect first == Ok(())
+	expect second == Err(HasAnAisle)
+	expect again == Ok(())
+}
+
+case "a list that gives somebody two aisles is refused as a whole" {
+	do Stockroom("a").shelve(oats())
+	let list = [
+		Keeper {
+			aisle: "breakfast",
+			name: "Bob",
+		},
+		Keeper {
+			aisle: "drinks",
+			name: "Ann",
+		},
+		Keeper {
+			aisle: "frozen",
+			name: "Ann",
+		},
+	]
+	expect Stockroom("a").importKeepers(list) faults
+	// Bob's line was fine, but it was in the same handler, so it isn't kept.
+	let all <- Stockroom("a").placed()
+	expect all == [Placed { sku: "oats", keeper: None }]
+}
+
+case "a list with a name for each aisle is kept" {
+	do Stockroom("a").shelve(oats())
+	let _ <- Stockroom("a").importKeepers([
+		Keeper {
+			aisle: "breakfast",
+			name: "Bob",
+		},
+		Keeper {
+			aisle: "drinks",
+			name: "Ann",
+		},
+	])
+	let all <- Stockroom("a").placed()
+	expect all == [Placed { sku: "oats", keeper: Some("Bob") }]
+}
+
 case "an empty stockroom aggregates to zero" {
 	let cents <- Stockroom("empty").stockValue()
 	expect cents == 0

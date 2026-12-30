@@ -1,0 +1,24 @@
+suite intake.payments {
+	uses bynk.decode
+
+	case "the provider's spelling is read into our own names" {
+		expect read("{\"type\": \"payment.succeeded\", \"amount_pence\": 1250}") == Ok(Paid(1250))
+		let failed = read("{\"type\": \"payment.failed\", \"reason\": \"card expired\"}")
+		expect failed == Ok(Failed("card expired"))
+		expect failed.map((e) => summary(e)) == Ok("not paid: card expired")
+	}
+
+	case "an event we don't know is an error, not a guess" {
+		expect read("{\"type\": \"payment.disputed\"}") is Err(_)
+	}
+
+	case "a mistake is reported in the provider's words" {
+		match read("{\"type\": \"payment.succeeded\", \"amount_pence\": -5}") {
+			Err(e) => {
+				expect e.kind == RefinementViolation
+				expect e.path == "$.amount_pence"
+			},
+			Ok(_) => expect false,
+		}
+	}
+}
