@@ -1,0 +1,7 @@
+[project]
+name = "agent-timers"
+version = "0.1.0"
+
+# An agent's timers are still experimental.
+[unstable]
+allow = ["bynk.agent.timers"]

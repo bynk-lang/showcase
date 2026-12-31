@@ -1,0 +1,89 @@
+---
+A shop holds an order for half an hour while it waits to be paid. After that
+the order expires by itself, with no cron job looking for old ones.
+---
+context shop.orders
+
+consumes bynk { Logger }
+
+type ShopperId = String where NonEmpty
+
+type OrderId = String where Matches("[a-z0-9-]{1,40}")
+
+type Status = enum { Unpaid, Paid, Expired }
+
+--- Why a payment was turned away.
+type Refusal = enum { NoSuchOrder, TooLate }
+
+--- How long an order waits to be paid.
+const PayWithin: Duration = 30.minutes
+
+actor Shopper { auth = Bearer(secret = "SHOP_JWT_SECRET"), identity = ShopperId }
+
+--- One shopper's orders.
+agent Basket {
+	key shopper: ShopperId
+
+	store orders: Map[OrderId, Status]
+
+	--- The order and its timer are stored in the same commit, so neither exists without the other.
+	on call place(order: OrderId) -> Effect[Bool] {
+		let None <- orders.get(order) else { false }
+		do orders.put(order, Unpaid)
+		do self.timers.expire(order).after(PayWithin)
+		true
+	}
+
+	--- Paying twice is harmless. Paying for an expired order is refused.
+	on call pay(order: OrderId) -> Effect[Result[(), Refusal]] {
+		let Some(status) <- orders.get(order) else { Err(NoSuchOrder) }
+		match status {
+			Expired => Err(TooLate),
+			Paid => Ok(()),
+			Unpaid => {
+				do orders.put(order, Paid)
+				do self.timers.expire(order).cancel()
+				Ok(())
+			},
+		}
+	}
+
+	on call find(order: OrderId) -> Effect[Option[Status]] {
+		orders.get(order)
+	}
+
+	---
+	Runs when the half hour is up. Nothing can call it.
+
+	It looks at the order before changing it, so it is safe to run again, and a
+	paid order stays paid even if some later handler forgets to cancel.
+	---
+	on timer expire(order: OrderId) -> Effect[()] given Logger {
+		let Some(Unpaid) <- orders.get(order) else {
+			do Logger.warn("a timer ran for an order that isn't waiting to be paid")
+		}
+		do orders.put(order, Expired)
+	}
+}
+
+service api from http {
+	on PUT("/orders/:order") (order: OrderId) -> Effect[HttpResult[Status]] by s: Shopper {
+		let placed <- Basket(s.identity).place(order)
+		if placed { Created(Unpaid) } else { Conflict("that order already exists") }
+	}
+
+	--- Stands in for the payment provider's webhook, which a real shop would wait for.
+	on POST("/orders/:order/payment") (order: OrderId) -> Effect[HttpResult[()]] by s: Shopper {
+		let outcome <- Basket(s.identity).pay(order)
+		match outcome {
+			Ok(_) => NoContent,
+			Err(NoSuchOrder) => NotFound,
+			Err(TooLate) => Conflict("that order has expired"),
+		}
+	}
+
+	on GET("/orders/:order") (order: OrderId) -> Effect[HttpResult[Status]] by s: Shopper {
+		let status <- Basket(s.identity).find(order)
+		Ok(status?)
+	}
+}
