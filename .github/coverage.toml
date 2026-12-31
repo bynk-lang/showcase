@@ -11,6 +11,7 @@
 [projects]
 "bynk.actor.ApiKey" = ["api-keys"]
 "bynk.actor.envelope" = ["route-webhooks"]
+"bynk.agent.timers" = ["agent-timers"]
 "bynk.cloudflare.EdgeCache" = ["edge-cache"]
 "bynk.cloudflare.Email" = ["send-email"]
 "bynk.cloudflare.Postgres" = ["postgres"]

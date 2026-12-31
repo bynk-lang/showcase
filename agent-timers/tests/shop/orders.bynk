@@ -1,0 +1,70 @@
+suite shop.orders
+
+// `advance Clock by` runs every timer that falls due on the way, and waits for it.
+
+case "an unpaid order expires after half an hour, and not before" {
+	let _ <- Basket("ada").place("o1")
+	advance Clock by 29.minutes
+	let before <- Basket("ada").find("o1")
+	expect before == Some(Unpaid)
+	advance Clock by 1.minute
+	let after <- Basket("ada").find("o1")
+	expect after == Some(Expired)
+}
+
+// The timer warns if it finds nothing to expire, so silence means it never ran.
+case "paying cancels the timer" {
+	let _ <- Basket("ada").place("o1")
+	let paid <- Basket("ada").pay("o1")
+	expect paid == Ok(())
+	advance Clock by 1.day
+	let status <- Basket("ada").find("o1")
+	expect status == Some(Paid)
+	expect Logger.warn never called
+}
+
+case "each order has a timer of its own" {
+	let _ <- Basket("ada").place("o1")
+	advance Clock by 20.minutes
+	let _ <- Basket("ada").place("o2")
+	advance Clock by 10.minutes
+	let first <- Basket("ada").find("o1")
+	let second <- Basket("ada").find("o2")
+	expect first == Some(Expired)
+	expect second == Some(Unpaid)
+}
+
+case "placing an order again is refused, and doesn't give it longer" {
+	let _ <- Basket("ada").place("o1")
+	advance Clock by 20.minutes
+	let again <- Basket("ada").place("o1")
+	expect again == Err(AlreadyPlaced)
+	advance Clock by 10.minutes
+	let status <- Basket("ada").find("o1")
+	expect status == Some(Expired)
+}
+
+// `fire` runs a timer at once, whether or not one is pending.
+case "running the timer twice does no harm" {
+	let _ <- Basket("ada").place("o1")
+	fire Basket("ada").expire("o1")
+	fire Basket("ada").expire("o1")
+	let status <- Basket("ada").find("o1")
+	expect status == Some(Expired)
+	expect Logger.warn called once
+}
+
+case "the timer leaves a paid order alone" {
+	let _ <- Basket("ada").place("o1")
+	let _ <- Basket("ada").pay("o1")
+	fire Basket("ada").expire("o1")
+	let status <- Basket("ada").find("o1")
+	expect status == Some(Paid)
+}
+
+case "paying twice is harmless" {
+	let _ <- Basket("ada").place("o1")
+	let _ <- Basket("ada").pay("o1")
+	let again <- Basket("ada").pay("o1")
+	expect again == Ok(())
+}

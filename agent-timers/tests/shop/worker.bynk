@@ -1,0 +1,37 @@
+// At `system` the timer runs inside the real Worker, and the cases see only
+// what a shopper could see over HTTP.
+suite shop.orders as system {
+	env {
+		SHOP_JWT_SECRET = "test-secret"
+	}
+
+	case "an order that isn't paid in time can't be paid late" {
+		let placed <- api.PUT("/orders/:order", "o1") by Shopper("ada")
+		expect placed is Created(Unpaid)
+		advance Clock by 30.minutes
+		let status <- api.GET("/orders/:order", "o1") by Shopper("ada")
+		expect status is Ok(Expired)
+		let late <- api.POST("/orders/:order/payment", "o1") by Shopper("ada")
+		expect late is Conflict(_)
+	}
+
+	case "an order paid in time stays paid" {
+		let _ <- api.PUT("/orders/:order", "o1") by Shopper("ada")
+		advance Clock by 29.minutes
+		let paid <- api.POST("/orders/:order/payment", "o1") by Shopper("ada")
+		expect paid is NoContent
+		advance Clock by 1.day
+		let status <- api.GET("/orders/:order", "o1") by Shopper("ada")
+		expect status is Ok(Paid)
+	}
+
+	case "nobody can read or pay for somebody else's order, or place one without a token" {
+		let _ <- api.PUT("/orders/:order", "o1") by Shopper("ada")
+		let read <- api.GET("/orders/:order", "o1") by Shopper("bob")
+		expect read is NotFound
+		let pay <- api.POST("/orders/:order/payment", "o1") by Shopper("bob")
+		expect pay is NotFound
+		let anonymous <- api.PUT("/orders/:order", "o2") by Nobody
+		expect anonymous is Rejected(Unauthorized)
+	}
+}
