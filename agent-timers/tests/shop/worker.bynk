@@ -25,7 +25,7 @@ suite shop.orders as system {
 		expect status is Ok(Paid)
 	}
 
-	case "nobody can place, pay for or read somebody else's order" {
+	case "nobody can read or pay for somebody else's order, or place one without a token" {
 		let _ <- api.PUT("/orders/:order", "o1") by Shopper("ada")
 		let read <- api.GET("/orders/:order", "o1") by Shopper("bob")
 		expect read is NotFound

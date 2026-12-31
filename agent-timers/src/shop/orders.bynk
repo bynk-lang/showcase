@@ -12,8 +12,8 @@ type OrderId = String where Matches("[a-z0-9-]{1,40}")
 
 type Status = enum { Unpaid, Paid, Expired }
 
---- Why a payment was turned away.
-type Refusal = enum { NoSuchOrder, TooLate }
+--- Why a request about an order was turned away.
+type Refusal = enum { AlreadyPlaced, NoSuchOrder, TooLate }
 
 --- How long an order waits to be paid.
 const PayWithin: Duration = 30.minutes
@@ -26,12 +26,12 @@ agent Basket {
 
 	store orders: Map[OrderId, Status]
 
-	--- The order and its timer are stored in the same commit, so neither exists without the other.
-	on call place(order: OrderId) -> Effect[Bool] {
-		let None <- orders.get(order) else { false }
+	--- The order and its timer are stored in the same commit, so an order is never placed without its timer.
+	on call place(order: OrderId) -> Effect[Result[(), Refusal]] {
+		let None <- orders.get(order) else { Err(AlreadyPlaced) }
 		do orders.put(order, Unpaid)
 		do self.timers.expire(order).after(PayWithin)
-		true
+		Ok(())
 	}
 
 	--- Paying twice is harmless. Paying for an expired order is refused.
@@ -66,19 +66,29 @@ agent Basket {
 	}
 }
 
+fn refused(why: Refusal) -> HttpResult[Status] {
+	match why {
+		AlreadyPlaced => Conflict("that order already exists"),
+		NoSuchOrder => NotFound,
+		TooLate => Conflict("that order has expired"),
+	}
+}
+
 service api from http {
 	on PUT("/orders/:order") (order: OrderId) -> Effect[HttpResult[Status]] by s: Shopper {
 		let placed <- Basket(s.identity).place(order)
-		if placed { Created(Unpaid) } else { Conflict("that order already exists") }
+		match placed {
+			Ok(_) => Created(Unpaid),
+			Err(why) => refused(why),
+		}
 	}
 
 	--- Stands in for the payment provider's webhook, which a real shop would wait for.
-	on POST("/orders/:order/payment") (order: OrderId) -> Effect[HttpResult[()]] by s: Shopper {
+	on POST("/orders/:order/payment") (order: OrderId) -> Effect[HttpResult[Status]] by s: Shopper {
 		let outcome <- Basket(s.identity).pay(order)
 		match outcome {
 			Ok(_) => NoContent,
-			Err(NoSuchOrder) => NotFound,
-			Err(TooLate) => Conflict("that order has expired"),
+			Err(why) => refused(why),
 		}
 	}
 

@@ -38,7 +38,7 @@ case "placing an order again is refused, and doesn't give it longer" {
 	let _ <- Basket("ada").place("o1")
 	advance Clock by 20.minutes
 	let again <- Basket("ada").place("o1")
-	expect !again
+	expect again == Err(AlreadyPlaced)
 	advance Clock by 10.minutes
 	let status <- Basket("ada").find("o1")
 	expect status == Some(Expired)
